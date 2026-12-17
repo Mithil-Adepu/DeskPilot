@@ -22,7 +22,7 @@ public partial class MainWindow:Window
         SourceInitialized+=(_,_)=>{
             var h=new WindowInteropHelper(this).Handle;
             HwndSource.FromHwnd(h).AddHook(Hook);
-            hotkey=Win.RegisterHotKey(h,10,3,0x7B);
+            hotkey=Win.RegisterHotKey(h,10,3,0x77);
             if(!hotkey)Status.Text="Hotkey unavailable. Use the Stop button.";
         };
         Closed+=(_,_)=>{Cancel();if(hotkey)Win.UnregisterHotKey(new WindowInteropHelper(this).Handle,10);};
@@ -46,7 +46,7 @@ public partial class MainWindow:Window
     void OnAllow(object sender,RoutedEventArgs args)=>pending?.TrySetResult(true);
     void Refresh(object sender,RoutedEventArgs args){
         var prior=Targets.SelectedItem;
-        Targets.ItemsSource=Win.Windows();
+        Targets.ItemsSource=Win.Windows(); Extra.ItemsSource=Targets.ItemsSource;
         Targets.SelectedItem=prior;
     }
     void Report(string text){
@@ -83,10 +83,10 @@ public partial class MainWindow:Window
         try{File.Delete(FileName);File.Delete(FileName+".tmp");}catch{Report("Could not remove saved data.");return;}
         Secret.Clear();Facts.Clear();tasks.Clear();Routines.ItemsSource=null;Routines.Text="";Goal.Clear();Log.Clear();
     }
-    async Task<bool> Confirm(Step s,Control? target){
+    async Task<bool> Confirm(WindowRef current,Step s,Control? target){
         if(running?.IsCancellationRequested!=false)return false;
         pending=new(TaskCreationOptions.RunContinuationsAsynchronously);
-        Details.Text=$"{Targets.SelectedItem}\n{s.Action} · {target?.Name} {s.Text}"+(s.Action=="point"?$" ({s.X}, {s.Y})":"")+"\n"+s.Reason;
+        Details.Text=$"{current}\n{s.Action} · {target?.Name} {s.Text}"+(s.Action=="point"?$" ({s.X}, {s.Y})":"")+"\n"+s.Reason;
         Approval.Visibility=Visibility.Visible;Activate();
         try{return await pending.Task;}
         finally{Approval.Visibility=Visibility.Collapsed;Details.Clear();pending=null;}
@@ -99,10 +99,12 @@ public partial class MainWindow:Window
         if(!preview&&string.IsNullOrWhiteSpace(Secret.Password)){Settings.IsExpanded=true;Report("Enter a Gemini key first.");return;}
         using var cts=new CancellationTokenSource(TimeSpan.FromMinutes(10));
         running=cts;Stop.IsEnabled=true;Editor.IsEnabled=false;Log.Clear();
-        Status.Text=preview?"Local inspection":"Running · "+(hotkey?"Ctrl + Alt + F12 to stop":"Use Stop to cancel");
+        Status.Text=preview?"Local inspection":"Running · "+(hotkey?"Ctrl + Alt + F8 to stop":"Use Stop to cancel");
         using var registration=cts.Token.Register(()=>pending?.TrySetCanceled());
         try{
-            var desktop=new Desktop(target,!preview&&Vision.IsChecked==true,Confirm);
+            var approved=new[]{target}.Concat(Extra.SelectedItems.Cast<WindowRef>()).Distinct().ToArray();
+            if(approved.Length>5){Report("Choose at most five windows.");return;}
+            var desktop=new Workspace(approved.Select(w=>(w.Title,(IDesktop)new Desktop(w,!preview&&Vision.IsChecked==true,(step,control)=>Confirm(w,step,control)))).ToArray(),Report);
             if(preview){
                 var view=await desktop.Inspect(cts.Token);
                 MessageBox.Show(this,string.Join("\n",view.Controls.Take(30).Select(c=>$"{c.Id}. {c.Role} · {c.Name}")),"First 30 controls · local only");

@@ -26,7 +26,7 @@
  <DockPanel Margin="20,14">
   <StackPanel DockPanel.Dock="Top">
    <DockPanel><Button DockPanel.Dock="Right" Name="Stop" Background="#FFE0DF" Foreground="#9E2424" Click="OnStop" IsEnabled="False">Stop</Button><TextBlock FontSize="26" FontWeight="Bold">DeskPilot</TextBlock></DockPanel>
-   <TextBlock Name="Status" Margin="0,5,0,8" Foreground="#31517B">Ready · Ctrl + Alt + F12 to stop</TextBlock>
+   <TextBlock Name="Status" Margin="0,5,0,8" Foreground="#31517B">Ready · Ctrl + Alt + F8 to stop</TextBlock>
    <Border Name="Approval" Background="#FFF2CC" CornerRadius="9" Padding="12" Visibility="Collapsed">
     <StackPanel>
      <TextBlock FontWeight="Bold">Review this action</TextBlock>
@@ -43,6 +43,10 @@
   <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Name="Editor" Margin="0,0,9,0">
    <TextBlock Style="{StaticResource label}">Target window</TextBlock>
    <DockPanel><Button Click="Refresh" DockPanel.Dock="Right" Margin="8,0,0,0">Refresh</Button><ComboBox Name="Targets"/></DockPanel>
+   <Expander Header="Additional windows for this run" Margin="0,9,0,0"><StackPanel>
+   <TextBlock FontSize="12" Margin="0,5">Select up to four. Their titles are shared when you run. Each switch requires approval.</TextBlock>
+   <ListBox Name="Extra" SelectionMode="Multiple" MaxHeight="135"/>
+   </StackPanel></Expander>
    <TextBlock Style="{StaticResource label}">What should I do?</TextBlock>
    <TextBox Name="Goal" Height="94" AcceptsReturn="True" MaxLength="2400"/>
    <DockPanel Margin="0,7,0,0">
