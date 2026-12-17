@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>DeskPilot practice</title>
+<style>
+body{font:17px/1.5 system-ui;background:#f1f4f9;color:#132a48;margin:8vh auto;max-width:480px;padding:24px}
+main{background:white;border:1px solid #d1deeb;border-radius:20px;padding:32px}
+h1{font-size:27px;margin:6px 0}small{letter-spacing:2px;color:#34539b}label,input{display:block}
+input{width:100%;font:inherit;padding:10px;border-radius:6px;border:1px solid #acbccf;box-sizing:border-box;margin:6px 0 20px}
+button{background:#2256b9;color:white;border:0;border-radius:8px;font:inherit;padding:9px 20px}
+</style>
+<main><small>DESKPILOT</small><h1>Practice form</h1>
+<p>Use fictional details. This page has no server, storage or submit action.</p>
+<label>First name<input id="first" autocomplete="off"></label>
+<label>City<input id="city" autocomplete="off"></label>
+<button type="button" onclick="document.getElementById('result').textContent='Preview for '+document.getElementById('first').value+' in '+document.getElementById('city').value">Preview</button>
+<p id="result" role="status"></p></main></html>

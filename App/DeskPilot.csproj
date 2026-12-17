@@ -8,5 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Core/Core.csproj"/>
+    <Content Include="../Practice.html" Link="Practice.html" CopyToPublishDirectory="Always"/>
+    <Content Include="../README.md" Link="README.md" CopyToPublishDirectory="Always"/>
   </ItemGroup>
 </Project>
