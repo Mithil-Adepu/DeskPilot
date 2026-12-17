@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/App/">
+    <Project Path="App/DeskPilot.csproj" />
+  </Folder>
+  <Project Path="Checks/Checks.csproj" />
+  <Project Path="Core/Core.csproj" />
+</Solution>

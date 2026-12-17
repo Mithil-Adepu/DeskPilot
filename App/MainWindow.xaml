@@ -30,6 +30,7 @@
    <Border Name="Approval" Background="#FFF2CC" CornerRadius="9" Padding="12" Visibility="Collapsed">
     <StackPanel>
      <TextBlock FontWeight="Bold">Review this action</TextBlock>
+     <Image Name="ClickPreview" MaxHeight="170" Stretch="Uniform" Visibility="Collapsed"/>
      <TextBox Name="Details" IsReadOnly="True" Margin="0,8" MaxHeight="150" Background="White"/>
      <StackPanel Orientation="Horizontal"><Button Name="Allow" Click="OnAllow" Background="#153E87" Foreground="White">Allow once</Button><Button Click="OnStop" Margin="8,0">Cancel run</Button></StackPanel>
     </StackPanel>
