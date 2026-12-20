@@ -16,3 +16,9 @@ jobs:
           dotnet-version: '10.0.x'
       - run: ./Verify-Windows.ps1
         shell: pwsh
+      - name: Save blank Windows interface for layout checks
+        uses: actions/upload-artifact@v4
+        with:
+          name: deskpilot-preview
+          path: deskpilot-preview.png
+          retention-days: 3

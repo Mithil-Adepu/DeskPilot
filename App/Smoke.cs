@@ -47,6 +47,17 @@ internal static class Smoke
                 app.Shutdown(1);
             }
         };
+        // Render the blank test instance only. It never reads user settings or enumerates live titles.
+        if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true"){
+            shell.ContentRendered+=(_,_)=>{
+                var canvas=new System.Windows.Media.Imaging.RenderTargetBitmap((int)shell.ActualWidth,(int)shell.ActualHeight,96,96,System.Windows.Media.PixelFormats.Pbgra32);
+                canvas.Render(shell);
+                var enc=new System.Windows.Media.Imaging.PngBitmapEncoder();
+                enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(canvas));
+                using var file=System.IO.File.Create("deskpilot-preview.png");
+                enc.Save(file);
+            };
+        }
         shell.Show();
         return app.Run(target);
     }
