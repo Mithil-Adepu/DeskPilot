@@ -81,7 +81,7 @@ internal static class Win
             encoder.Frames.Add(BitmapFrame.Create(source));
             using var ms = new MemoryStream();
             encoder.Save(ms);
-            return Convert.ToBase64String(ms.ToArray());
+            return Convert.ToBase64String(ms.GetBuffer(),0,checked((int)ms.Length));
         }
         finally { SelectObject(buffer, old); DeleteObject(bmp); DeleteDC(buffer); ReleaseDC(0, dc); }
     }
@@ -124,13 +124,14 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
         var walker = TreeWalker.ControlViewWalker;
         // Batch cross-process metadata for this observation only. Execution always reads Current.
         var cache = new CacheRequest { TreeScope = TreeScope.Element };
-        foreach (var property in new[] { AutomationElement.NameProperty, AutomationElement.ControlTypeProperty,
+        foreach (var property in new[] { AutomationElement.NameProperty, AutomationElement.ControlTypeProperty, AutomationElement.AutomationIdProperty, AutomationElement.ProcessIdProperty,
             AutomationElement.IsEnabledProperty, AutomationElement.IsPasswordProperty, AutomationElement.IsOffscreenProperty })
             cache.Add(property);
         int visited = 0; bool clipped = false;
         void Walk(AutomationElement parent, int depth)
         {
             if (depth > 30) { clipped = true; return; }
+            string? parentId=null;
             for (var item = walker.GetFirstChild(parent, cache); item != null; item = walker.GetNextSibling(item, cache))
             {
                 token.ThrowIfCancellationRequested();
@@ -171,10 +172,12 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
                     {
                         int id = elements.Count + 1;
                         elements[id] = (item, new(id, role, name[..Math.Min(130, name.Length)], empty, state)
-                        { Identity = Scope.Field(item), LocalValue = observed, Options = options });
+                        { Identity = Scope.Field(item,info,parentId??=Scope.Runtime(parent)), LocalValue = observed, Options = options });
                     }
                 }
+                if(visited>=550 || elements.Count>=110)return;
                 Walk(item, depth + 1);
+                if(visited>=550 || elements.Count>=110)return;
             }
         }
         Walk(root, 0);

@@ -15,9 +15,12 @@ internal sealed record Scope(TargetIdentity Identity, AutomationElement Root, Wi
 
     internal static string Field(AutomationElement element)
     {
-        var info = element.Current;
+        return Field(element,element.Current,Runtime(TreeWalker.ControlViewWalker.GetParent(element)));
+    }
+    internal static string Field(AutomationElement element,AutomationElement.AutomationElementInformation info,string parent)
+    {
         return System.Text.Json.JsonSerializer.Serialize(new object[] { Runtime(element), info.ProcessId,
-            info.AutomationId, info.ControlType.Id, info.Name, Runtime(TreeWalker.ControlViewWalker.GetParent(element)) });
+            info.AutomationId, info.ControlType.Id, info.Name, parent });
     }
 
     internal static Scope Read(WindowRef window)

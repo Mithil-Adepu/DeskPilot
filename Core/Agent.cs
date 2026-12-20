@@ -32,6 +32,22 @@ public interface IPlanner
 }
 public static class Agent
 {
+    // Compare contents. New option arrays are allocated on every UIA inspection.
+    static bool SameControl(Control a,Control b) =>
+        a.Id==b.Id && a.Role==b.Role && a.Name==b.Name && a.State==b.State &&
+        a.EmptyEditable==b.EmptyEditable && a.Identity==b.Identity && a.LocalValue==b.LocalValue &&
+        a.Options.SequenceEqual(b.Options);
+    static int Progress(View view)
+    {
+        var hash=new HashCode();
+        hash.Add(view.Image);hash.Add(view.Epoch);
+        foreach(var c in view.Controls)
+        {
+            hash.Add(c.Role);hash.Add(c.Name);hash.Add(c.EmptyEditable);hash.Add(c.State);hash.Add(c.LocalValue);
+            foreach(var option in c.Options)hash.Add(option);
+        }
+        return hash.ToHashCode();
+    }
     static bool Valid(int x, int y) => x is >= 0 and <= 999 && y is >= 0 and <= 999;
     public static bool RequiresApproval(Step s, View v, bool autoFill)
     {
@@ -102,9 +118,12 @@ public static class Agent
                 if (Found(view)) return Evidence();
                 if (previous != null)
                 {
+                    int changes=Math.Abs(previous.Controls.Length-view.Controls.Length);
+                    for(int n=0;n<Math.Min(previous.Controls.Length,view.Controls.Length);n++)
+                        if(!SameControl(previous.Controls[n],view.Controls[n]))changes++;
                     var change = previous.Window != view.Window ? "Window title changed" :
-                        previous.Controls.SequenceEqual(view.Controls) ? "No accessible control change detected; check before repeating" :
-                        $"Updated interface · {view.Controls.Except(previous.Controls).Count()} new or changed controls";
+                        changes==0 ? "No accessible control change detected. Check before repeating" :
+                        $"Updated interface · {changes} changed control positions";
                     report(change); Remember(change);
                 }
                 previous = view;
@@ -124,7 +143,7 @@ public static class Agent
                     RequiresApproval(step, view, job.AutoFill);
                 }
                 var signature = JsonSerializer.Serialize(new { view.ActiveId, view.Window, steps = turn.Steps.Select(s => s with { Reason = "" }) });
-                signature += ":" + HashCode.Combine(view.Image, string.Join("|", view.Controls.Select(c => c.GetHashCode())));
+                signature += ":" + Progress(view);
                 recent.Enqueue(signature);
                 if (recent.Count > 5) recent.Dequeue();
                 if (recent.Count == 5 && recent.ElementAt(0) == signature && recent.ElementAt(2) == signature && recent.ElementAt(1) == recent.ElementAt(3))
@@ -161,7 +180,7 @@ public static class Agent
                         if (view.Width != fresh.Width || view.Height != fresh.Height || view.ActiveId != fresh.ActiveId || view.Window != fresh.Window)
                             return "Window changed during a group. Check the new view.";
                         if (s.Action is "set" or "click" && planned.Controls.FirstOrDefault(c => c.Id == s.Id) is { } oldField &&
-                            !fresh.Controls.Any(c => c == oldField))
+                            !fresh.Controls.Any(c => SameControl(c,oldField)))
                         {
                             local?.Record(s, FieldResult.SkippedForSafety);
                             return "Field changed while filling. Review the remaining entries.";
