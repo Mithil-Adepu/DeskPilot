@@ -35,7 +35,7 @@ internal static class Input
     }
     static readonly Dictionary<string, ushort> Keys = new()
     {
-        ["Tab"] = 9,
+        ["NextTab"]=9, ["PreviousTab"]=9, ["Tab"] = 9,
         ["ShiftTab"] = 9,
         ["Down"] = 40,
         ["Up"] = 38,
@@ -61,11 +61,13 @@ internal static class Input
         if (step.Action == "key")
         {
             var code = Keys[step.Text];
-            ushort modifier = step.Text switch { "ShiftTab" => 16, "SelectAll" or "Find" => 17, _ => 0 };
+            ushort modifier = step.Text switch { "ShiftTab" => 16, "SelectAll" or "Find" or "NextTab" or "PreviousTab" => 17, _ => 0 };
             var events = new List<Native>();
             void Key(ushort vk, bool up) => events.Add(new Native { Type = 1, Virtual = vk, KeyFlags = (up ? 2u : 0) | (vk is >= 33 and <= 40 ? 1u : 0) });
             if (modifier != 0) Key(modifier, false);
+            if(step.Text=="PreviousTab")Key(16,false);
             Key(code, false); Key(code, true);
+            if(step.Text=="PreviousTab")Key(16,true);
             if (modifier != 0) Key(modifier, true);
             Guard(hwnd, token);
             Send(events.ToArray());

@@ -12,7 +12,7 @@ public record Control(int Id, string Role, string Name, bool EmptyEditable, stri
     [System.Text.Json.Serialization.JsonIgnore] public string[] Options { get; init; } = Array.Empty<string>();
 }
 public record WindowOption(int Id, string Title);
-public record View(string Window, Control[] Controls, string? Image = null, WindowOption[]? Windows = null, int ActiveId = 1, int Width = 0, int Height = 0, bool Truncated = false);
+public record View(string Window, Control[] Controls, string? Image = null, WindowOption[]? Windows = null, int ActiveId = 1, int Width = 0, int Height = 0, bool Truncated = false,int Epoch=0,bool Browser=false);
 public record Pixel(int X, int Y);
 public record Turn(Step[] Steps, int Tokens = 0);
 public record Step(string Action, string Reason, int Id = 0, string Text = "", int X = -1, int Y = -1, Pixel[]? Path = null, int Distance = 360, int[]? Keep = null);
@@ -53,6 +53,7 @@ public static class Agent
             case "drag" when v.Image != null && s.Path is { Length: >= 2 and <= 128 } && s.Path.All(p => p != null && Valid(p.X, p.Y)) && s.Path[0] == new Pixel(s.X, s.Y):
             case "move" or "double" or "right" when v.Image != null && Valid(s.X, s.Y):
             case "point" when v.Image != null && s.X is >= 0 and <= 999 && s.Y is >= 0 and <= 999:
+            case "key" when v.Browser && s.Text is "NextTab" or "PreviousTab": return true;
             case "key" when s.Text is "Tab" or "ShiftTab" or "Down" or "Up" or "Escape" or "Enter" or "Left" or "Right" or "Home" or "End" or "PageUp" or "PageDown" or "Space" or "SelectAll" or "Find":
                 return true;
             default: throw new InvalidDataException("Unsupported action or stale target. Inspect the window and retry.");
@@ -88,6 +89,7 @@ public static class Agent
                 await Checkpoint();
                 report($"{(local == null ? "Request" : "Offline turn")} {i}/{job.Budget} · {actions} actions · {total} reported tokens");
                 var view = await desktop.Inspect(token);
+                if(view.Epoch>0)job=job with{AutoFill=false};
                 if (Found(view)) return Evidence();
                 if (previous != null)
                 {
@@ -141,6 +143,12 @@ public static class Agent
                     {
                         var fresh = await desktop.Inspect(token);
                         if (Found(fresh)) return Evidence();
+                        if(fresh.Epoch!=planned.Epoch)
+                        {
+                            job=job with{AutoFill=false};
+                            Remember("Page changed after input. Remaining steps discarded. Plan from the latest page.");
+                            break;
+                        }
                         if (view.Width != fresh.Width || view.Height != fresh.Height || view.ActiveId != fresh.ActiveId || view.Window != fresh.Window)
                             return "Window changed during a group. Check the new view.";
                         if (s.Action is "set" or "click" && planned.Controls.FirstOrDefault(c => c.Id == s.Id) is { } oldField &&
@@ -243,7 +251,7 @@ public sealed class Gemini(HttpClient http, string key, string model) : IPlanner
     For analysis and reading tasks answer directly with done. For changes distinguish what you observed from what you attempted.
     Only with screenshot: use point for click, double for double click, right for context menu, move for hover, drag for dragging.
     Set X,Y to integers 0..999 relative to the full picture. Drag also needs Path of 2..128 {"X":x,"Y":y} points starting at X,Y.
-    Use Find then type for document search. Reinspect after each change. If the view is truncated, scroll for missing evidence.
+    Only if Browser is true, NextTab or PreviousTab keys can switch tabs with review. Do not use browser shortcuts for any other purpose. Use Find then type for document search. Reinspect after each change. If the view is truncated, scroll for missing evidence.
     Do not equate a click, typing, or navigation with success. Describe any unverified result explicitly.
     Prefer element IDs. EmptyEditable means verified empty and writable. For filled fields avoid rewriting.
     Recheck the latest observation. Use done only when the result is visible. Give a concise result in Reason.
@@ -254,7 +262,7 @@ public sealed class Gemini(HttpClient http, string key, string model) : IPlanner
     {
         if (!Regex.IsMatch(model, @"^gemini-[a-z0-9.-]+$") || string.IsNullOrWhiteSpace(key))
             throw new ArgumentException("Provide a Gemini key and model.");
-        var payload = JsonSerializer.Serialize(new { job.Goal, job.Context, job.Expected, view.Window, view.Windows, view.ActiveId, view.Truncated, view.Controls, history });
+        var payload = JsonSerializer.Serialize(new { job.Goal, job.Context, job.Expected, view.Window, view.Windows, view.ActiveId, view.Truncated, view.Browser, view.Controls, history });
         var parts = new List<object> { new { text = payload } };
         if (view.Image != null) parts.Add(new { inlineData = new { mimeType = "image/jpeg", data = view.Image } });
         using var request = new HttpRequestMessage(HttpMethod.Post, $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent");

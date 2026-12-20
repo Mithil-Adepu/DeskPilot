@@ -185,7 +185,7 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
         image = vision ? Win.Snapshot(hwnd, surface, out width, out height) : null;
         if (vision) Metric?.Invoke($"Capture and encode {watch.ElapsedMilliseconds} ms");
         Current(true);
-        return new View(title, elements.Values.Select(e => e.Data).ToArray(), image, Width: width, Height: height, Truncated: clipped || visited >= 550 || elements.Count >= 110);
+        return new View(title, elements.Values.Select(e => e.Data).ToArray(), image, Width: width, Height: height,Browser:active.Browser, Truncated: clipped || visited >= 550 || elements.Count >= 110);
     }, token);
 
     public async Task<Decision> Review(Proposal[] proposals, CancellationToken token)

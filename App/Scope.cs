@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 
 namespace DeskPilot;
 
-internal sealed record Scope(TargetIdentity Identity, AutomationElement Root, Win.Box Surface)
+internal sealed record Scope(TargetIdentity Identity, AutomationElement Root, Win.Box Surface,bool Browser=false)
 {
     internal static string Runtime(AutomationElement element)
     {
@@ -49,7 +49,7 @@ internal sealed record Scope(TargetIdentity Identity, AutomationElement Root, Wi
         // The optional document address stays local. Never include it in provider payloads or logs.
         string address = doc.TryGetCurrentPattern(ValuePattern.Pattern, out var pattern) ? ((ValuePattern)pattern).Current.Value : "";
         var key = System.Text.Json.JsonSerializer.Serialize(new object[] { Runtime(doc), doc.Current.ProcessId, doc.Current.Name, address });
-        return new(new(hwnd, pid, title, key), doc, surface);
+        return new(new(hwnd, pid, title, key), doc, surface,true);
     }
     internal void Check(Scope current)
     {

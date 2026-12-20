@@ -306,6 +306,7 @@ public partial class MainWindow : Window
         }
         finally { enlarged?.Close(); Approval.Visibility = Visibility.Collapsed; Details.Clear(); Correction.Clear(); pending = null; }
     }
+    bool navigationUsed;
     void Preview(object sender, RoutedEventArgs args) => Start(true);
     void Run(object sender, RoutedEventArgs args) => Start(false);
     async void Start(bool preview)
@@ -338,7 +339,27 @@ public partial class MainWindow : Window
                 windows.Add((w.Title, new Desktop(w, Vision.IsChecked == true, (proposals, image) => Confirm(w, proposals, image))
                 { Metric = Timings.IsChecked == true ? line => Dispatcher.InvokeAsync(() => Report(line)) : null }.Bind(selected)));
             }
-            var desktop = new Workspace(windows.ToArray(), Report, Render);
+            async Task<(string Title,IDesktop Desktop)> Renew(int index,CancellationToken token)
+            {
+                var prior=approved[index];
+                var old=await selections[prior].WaitAsync(token);
+                if(!old.Browser)throw new TargetChanged("Application changed. Inspect again.");
+                var live=await Task.Run(()=>Scope.Read(prior),token);
+                token.ThrowIfCancellationRequested();
+                if(!live.Browser || live.Identity==old.Identity ||
+                    MessageBox.Show(this,$"The active document changed after an action. Check the actual page, including its address. Continue sharing this page with the selected provider?\n\n{live.Identity.Title}\n\nEarlier approvals will expire.","Review new browser page",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)
+                    throw new TargetChanged("Document authorization expired. Select the target again.");
+                token.ThrowIfCancellationRequested();
+                live.Check(await Task.Run(()=>Scope.Read(prior),token));
+                var next=prior with{Title=live.Identity.Title};
+                approved[index]=next;
+                selections[next]=Task.FromResult(live);
+                Auto.IsChecked=false;
+                navigationUsed=true;
+                Targets.Visibility=MoreWindows.Visibility=Visibility.Collapsed;
+                return (next.Title,new Desktop(next,Vision.IsChecked==true,(p,img)=>Confirm(next,p,img)).Bind(live));
+            }
+            var desktop = new Workspace(windows.ToArray(), Report, Render){Renew=mode==2?null:Renew};
             if (preview)
             {
                 var view = await desktop.Inspect(cts.Token);
@@ -378,6 +399,13 @@ public partial class MainWindow : Window
         }
         catch (System.Windows.Automation.ElementNotAvailableException) { Report("The selected control disappeared. Inspect the page again."); }
         catch (Exception ex) { Report(ex is StaleView or InvalidOperationException or InvalidDataException or ArgumentException ? ex.Message : "Desktop operation interrupted. Check the selected window and inspect again."); }
-        finally { running = null; pauseGate = null; Pause.IsEnabled = false; Pause.Content = "Pause"; ReviewButtons(); Stop.IsEnabled = false; Editor.IsEnabled = TaskCard.IsEnabled = true; Status.Text = "Idle · review the result"; }
+        finally {
+            if(navigationUsed){
+                navigationUsed=false;
+                Targets.Visibility=Visibility.Visible;
+                MoreWindows.Visibility=mode==2?Visibility.Collapsed:Visibility.Visible;
+                Refresh(this,new());Targets.SelectedIndex=-1;Extra.UnselectAll();
+            }
+            running = null; pauseGate = null; Pause.IsEnabled = false; Pause.Content = "Pause"; ReviewButtons(); Stop.IsEnabled = false; Editor.IsEnabled = TaskCard.IsEnabled = true; Status.Text = "Idle · review the result"; }
     }
 }

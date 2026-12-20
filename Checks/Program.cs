@@ -1,4 +1,5 @@
 using DeskPilot;
+await Navigation.Run();
 await FileProviderChecks.Run();
 FileChecks.Run();
 await MemoryChecks.Run();

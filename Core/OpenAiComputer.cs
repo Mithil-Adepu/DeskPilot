@@ -160,6 +160,8 @@ public sealed class OpenAiComputer(HttpClient http, string key, string model) : 
                 "pageup" => "PageUp",
                 "pagedown" => "PageDown",
                 "space" => "Space",
+                "ctrl+tab" when v.Browser => "NextTab",
+                "ctrl+shift+tab" when v.Browser => "PreviousTab",
                 "ctrl+a" => "SelectAll",
                 "ctrl+f" => "Find",
                 _ => throw new InvalidDataException("Unsupported keyboard shortcut. Take over manually.")
