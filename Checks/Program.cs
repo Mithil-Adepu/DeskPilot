@@ -1,4 +1,5 @@
 using DeskPilot;
+await ComputerChecks.Run();
 var v = new View("Notes", [new Control(1, "Edit", "Name", true), new Control(2, "Button", "Save", false)]);
 void Check(bool ok) { if (!ok) throw new Exception("Check failed"); }
 Check(!Agent.RequiresApproval(new("set", "fill", 1, "Test"), v, true));
@@ -28,8 +29,8 @@ using var cts = new CancellationTokenSource();
 cts.Cancel();
 try { await Agent.Run(job, first, new Script(click), _ => { }, cts.Token); throw new Exception("Failed to stop"); } catch (OperationCanceledException) { }
 using var http = new HttpClient(new Stub());
-var answer = await new Gemini(http, "fixture", "gemini-test").Plan(job, v with { Image = "ZmFrZQ==" }, [], default);
-Check(answer.Action == "done");
+var answer = await new Gemini(http, "fixture", "gemini-test").Next(job, v with { Image = "ZmFrZQ==" }, [], default);
+Check(answer.Steps.Single().Action == "done");
 Console.WriteLine("Window switching, approval, loop, cancellation, budget and provider checks passed.");
 
 sealed class Script(params Step[] steps) : IPlanner
