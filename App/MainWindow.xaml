@@ -95,7 +95,10 @@
        <CheckBox Name="ShareNotes">Send matches with this run</CheckBox>
       </StackPanel>
      </Expander>
-     <TextBlock Style="{StaticResource label}">Stop when this text appears</TextBlock>
+     <CheckBox Name="Stages" Checked="StageMode" Unchecked="StageMode">Run a sequence of tasks</CheckBox>
+     <TextBlock Name="StageHelp" Visibility="Collapsed" Style="{StaticResource note}">One line per stage. Use task =&gt; visible text. Example</TextBlock>
+     <TextBlock Name="StageExample" Visibility="Collapsed">Open History =&gt; Recent changes</TextBlock>
+     <TextBlock Name="ExpectedLabel" Style="{StaticResource label}">Stop when this text appears</TextBlock>
      <TextBox Name="Expected" AutomationProperties.Name="Expected static text" MaxLength="120" ToolTip="Optional · matched locally against visible static text"/>
      <Separator Margin="0,12,0,12"/>
      <Expander Header="Connections and context" Name="Settings">

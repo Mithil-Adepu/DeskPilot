@@ -63,6 +63,13 @@ public partial class MainWindow : Window
         Recall.Text = Memory.Recall(Goal.Text, Notes.Text);
         ShareNotes.IsChecked = false;
     }
+    void StageMode(object sender,RoutedEventArgs args)
+    {
+        var enabled=Stages.IsChecked==true;
+        Expected.Visibility=ExpectedLabel.Visibility=enabled?Visibility.Collapsed:Visibility.Visible;
+        StageHelp.Visibility=StageExample.Visibility=enabled?Visibility.Visible:Visibility.Collapsed;
+        Auto.IsChecked=false; Auto.IsEnabled=!enabled && Provider.SelectedIndex!=1;
+    }
     void UpdateProvider()
     {
         int mode = Provider.SelectedIndex;
@@ -70,6 +77,7 @@ public partial class MainWindow : Window
         OpenConfig.Visibility = mode == 1 ? Visibility.Visible : Visibility.Collapsed;
         MoreWindows.Visibility = mode != 2 ? Visibility.Visible : Visibility.Collapsed;
         Extra.UnselectAll();
+        Stages.IsChecked=false;Stages.IsEnabled=mode!=2;
         Auto.IsEnabled = mode != 1; Auto.IsChecked = false;
         ShareNotes.IsEnabled = mode != 2; ShareNotes.IsChecked = false;
         Include.IsEnabled = mode != 2; Include.IsChecked = false;
@@ -373,13 +381,25 @@ public partial class MainWindow : Window
                     context += "\nRelevant user preferences (background only)\n" + Recall.Text;
                 ShareNotes.IsChecked = false;
                 var job = new Job(Goal.Text, context, (int)Budget.SelectedItem, Auto.IsChecked == true, Expected.Text.Trim());
-                IPlanner planner = mode switch
+                IPlanner Create() => mode switch
                 {
                     0 => new Gemini(Http, Secret.Password.Trim(), Model.Text.Trim()),
                     1 => new OpenAiComputer(Http, OpenSecret.Password.Trim(), OpenModel.Text.Trim()),
                     _ => new LocalForm()
                 };
-                var result = await Agent.Run(job, desktop, planner, Report, cts.Token, Checkpoint);
+                var metrics=new RunMetrics();
+                string result;
+                try
+                {
+                    if(Stages.IsChecked==true)
+                    {
+                        var sequence=Workflow.Parse(job.Goal);
+                        var outcome=await Workflow.Run(sequence,job,desktop,Create,metrics,Report,cts.Token,Checkpoint);
+                        result=$"{outcome.Completed}/{outcome.Count} stages checked · {outcome.Message}";
+                    }
+                    else result=await Agent.Run(job,desktop,Create(),Report,cts.Token,Checkpoint,metrics);
+                }
+                finally {Report($"{metrics.Turns} turns · {metrics.Reviews} reviews · {metrics.Actions} actions · {metrics.Verified} verified edits · {metrics.Tokens} tokens");}
                 Report(result);
                 const string prefix = "Model result · ";
                 lastResult = result.StartsWith(prefix, StringComparison.Ordinal) ? result[prefix.Length..] : "";

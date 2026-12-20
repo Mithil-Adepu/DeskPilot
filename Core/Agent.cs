@@ -60,9 +60,10 @@ public static class Agent
         }
     }
 
-    public static async Task<string> Run(Job job, IDesktop desktop, IPlanner planner, Action<string> report, CancellationToken token, Func<CancellationToken, Task>? checkpoint = null)
+    public static async Task<string> Run(Job job, IDesktop desktop, IPlanner planner, Action<string> report, CancellationToken token, Func<CancellationToken, Task>? checkpoint = null,RunMetrics? metrics=null)
     {
         if (job.Budget is < 1 or > 40 || string.IsNullOrWhiteSpace(job.Goal)) throw new ArgumentException("Enter a goal and a budget of 1–40 requests.");
+        metrics??=new(); metrics.Observed=false;
         var local = planner as LocalForm;
         int attempts = 0, verified = 0;
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -75,7 +76,7 @@ public static class Agent
             int repeats = 0, total = 0, actions = 0, replans = 0;
             bool Found(View state) => job.Expected.Length > 0 && state.Controls.Any(c =>
                 c.Role is "Text" or "StatusBar" or "Heading" && c.Name.Contains(job.Expected, StringComparison.OrdinalIgnoreCase));
-            string Evidence() => $"Observed “{job.Expected}” in visible text {(actions == 0 ? "before input" : "after input")} · external outcome unconfirmed · {actions} actions · {total} reported tokens";
+            string Evidence() {metrics.Observed=true; return $"Observed “{job.Expected}” in visible text {(actions == 0 ? "before input" : "after input")} · external outcome unconfirmed · {actions} actions · {total} reported tokens";}
             View? previous = null;
             void Remember(string entry) { history.Add(entry); if (history.Count > 10) history.RemoveAt(0); }
             async Task Checkpoint()
@@ -101,9 +102,10 @@ public static class Agent
                 previous = view;
                 await Checkpoint();
                 var planning = clock.ElapsedMilliseconds;
+                metrics.Turns++;
                 var turn = await planner.Next(job, view, working.WithHistory(history), token);
                 report($"Planning {clock.ElapsedMilliseconds - planning} ms · {job.Budget - i} turns left · {total + turn.Tokens} reported tokens");
-                total += turn.Tokens;
+                total += turn.Tokens;metrics.Tokens+=turn.Tokens;
                 await Checkpoint();
                 if (turn.Steps.Length is < 1 or > 12) throw new InvalidDataException("Empty or oversized action group.");
                 // Reject the whole group before applying anything if any action is malformed.
@@ -165,6 +167,7 @@ public static class Agent
                     if (ask && j >= approvedUntil)
                     {
                         var proposals = Proposal.Build(turn.Steps, j, view);
+                        metrics.Reviews++;
                         var decision = await desktop.Review(proposals, token);
                         if (!decision.Allow)
                         {
@@ -173,6 +176,7 @@ public static class Agent
                             if (correction.Length > 500 || job.Goal.Length + correction.Length > 6000)
                                 return "Correction limit reached. Start a new task.";
                             job = job with { Goal = job.Goal + "\nUser correction · " + correction };
+                            metrics.Correction=job.Goal;
                             Remember("User rejected the proposed action and remaining steps. Check the updated goal and view.");
                             report("Skipped remaining actions. Replanning with your correction.");
                             recent.Clear(); last = "";
@@ -190,10 +194,10 @@ public static class Agent
                             report($"Attempt {attempts} · {s.Action} · {(ask ? "reviewed" : "automatic")}");
                             await desktop.Execute(s, token);
                             if (s.Action == "switch" && s.Keep is { Length: > 0 }) working.Capture(view, s.Keep);
-                            actions++;
+                            actions++;metrics.Actions++;
                             if (s.Action is "set" or "choose")
                             {
-                                verified++;
+                                verified++;metrics.Verified++;
                                 local?.Record(s, FieldResult.Verified);
                             }
                             report($"{(s.Action is "set" or "choose" ? "Verified field" : "Dispatched")} · {clock.ElapsedMilliseconds - start} ms");
