@@ -54,6 +54,7 @@
       <Button Click="Refresh" Margin="0,0,3,0">Refresh</Button>
       <Button Click="Preview" Margin="3,0,0,0" Padding="5,8">Inspect locally</Button>
      </UniformGrid>
+     <Button Click="OpenFiles" Margin="0,9,0,0" Background="#146959" Foreground="White">Files and documents</Button>
      <Expander Header="Desktop tools" Margin="0,8,0,0">
       <StackPanel>
        <TextBlock Style="{StaticResource note}">Open an app, then select its window. Access stays limited to the windows you choose.</TextBlock>

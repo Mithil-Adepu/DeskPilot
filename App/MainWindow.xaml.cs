@@ -141,7 +141,20 @@ public partial class MainWindow : Window
         if (message == 0x312 && w == 10) { Cancel(); handled = true; }
         return 0;
     }
-    void Cancel() { enlarged?.Close(); running?.Cancel(); pending?.TrySetResult(new(false)); }
+    FileWindow? fileWindow;
+    string lastResult = "";
+    void OpenFiles(object sender, RoutedEventArgs args)
+    {
+        int mode = Provider.SelectedIndex;
+        var dialog = new FileWindow(mode switch { 0 => "Gemini", 1 => "OpenAI", _ => null },
+            (goal, files, token) => FilePlanner.Propose(Http, mode == 1,
+                (mode == 1 ? OpenSecret.Password : Secret.Password).Trim(), (mode == 1 ? OpenModel.Text : Model.Text).Trim(),
+                goal, files, token), lastResult)
+        { Owner = this };
+        fileWindow = dialog;
+        try { dialog.ShowDialog(); } finally { fileWindow = null; }
+    }
+    void Cancel() { fileWindow?.StopWork(); enlarged?.Close(); running?.Cancel(); pending?.TrySetResult(new(false)); }
     void OnStop(object sender, RoutedEventArgs args) => Cancel();
     void OnAllow(object sender, RoutedEventArgs args) => pending?.TrySetResult(new(true));
     async void OpenTool(object sender, RoutedEventArgs args)
@@ -212,7 +225,7 @@ public partial class MainWindow : Window
     {
         if (MessageBox.Show("Erase tasks, context and key?", "DeskPilot", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         try { File.Delete(FileName); File.Delete(FileName + ".tmp"); } catch { Report("Could not remove saved data."); return; }
-        enlarged?.Close(); OpenSecret.Clear(); Secret.Clear(); Tree.Clear(); ClickPreview.Source = null; Notes.Clear(); Facts.Clear(); tasks.Clear(); Routines.ItemsSource = null; Routines.Text = ""; Goal.Clear(); Expected.Clear(); Log.Clear(); ScreenTitle.Text = "Observation"; Indicator.Text = "";
+        enlarged?.Close(); OpenSecret.Clear(); Secret.Clear(); Tree.Clear(); ClickPreview.Source = null; lastResult = ""; Notes.Clear(); Facts.Clear(); tasks.Clear(); Routines.ItemsSource = null; Routines.Text = ""; Goal.Clear(); Expected.Clear(); Log.Clear(); ScreenTitle.Text = "Observation"; Indicator.Text = "";
     }
     void Render(View view)
     {
@@ -298,7 +311,7 @@ public partial class MainWindow : Window
     async void Start(bool preview)
     {
         if (running != null) return;
-        Log.Clear();
+        Log.Clear(); lastResult = "";
         if (Targets.SelectedItem is not WindowRef target) { Report("Choose an open, non-minimized window."); return; }
         int mode = Provider.SelectedIndex;
         if (!preview && mode != 2 && string.IsNullOrWhiteSpace(mode == 0 ? Secret.Password : OpenSecret.Password)) { Settings.IsExpanded = true; Report("Enter the selected provider’s key first."); return; }
@@ -345,7 +358,10 @@ public partial class MainWindow : Window
                     1 => new OpenAiComputer(Http, OpenSecret.Password.Trim(), OpenModel.Text.Trim()),
                     _ => new LocalForm()
                 };
-                Report(await Agent.Run(job, desktop, planner, Report, cts.Token, Checkpoint));
+                var result = await Agent.Run(job, desktop, planner, Report, cts.Token, Checkpoint);
+                Report(result);
+                const string prefix = "Model result · ";
+                lastResult = result.StartsWith(prefix, StringComparison.Ordinal) ? result[prefix.Length..] : "";
             }
         }
         catch (OperationCanceledException) { Report("Run stopped or timed out."); }
