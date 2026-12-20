@@ -24,7 +24,7 @@ public partial class MainWindow : Window
         int mode = Provider.SelectedIndex;
         GeminiConfig.Visibility = mode == 0 ? Visibility.Visible : Visibility.Collapsed;
         OpenConfig.Visibility = mode == 1 ? Visibility.Visible : Visibility.Collapsed;
-        MoreWindows.Visibility = mode == 0 ? Visibility.Visible : Visibility.Collapsed;
+        MoreWindows.Visibility = mode != 2 ? Visibility.Visible : Visibility.Collapsed;
         Extra.UnselectAll();
         Auto.IsEnabled = mode != 1; Auto.IsChecked = false;
         Include.IsEnabled = mode != 2; Include.IsChecked = false;
@@ -32,7 +32,7 @@ public partial class MainWindow : Window
         Settings.IsExpanded = mode switch { 0 => Secret.Password.Length == 0, 1 => OpenSecret.Password.Length == 0, _ => false };
         Privacy.Text = mode switch
         {
-            1 => "Paid API · requires window images. OpenAI receives the task and screenshots, and stores response state. Use a clean window.",
+            1 => "Paid API · requires window images. OpenAI receives the task, selected titles and screenshots, and stores response state. Use a clean window.",
             2 => "No network. Enter one Field name = value per line. Use the exact field names shown by Inspect locally. Only empty fields are filled.",
             _ => "Gemini receives your task, selected titles, visible labels and recent actions. Images are optional. Keep sensitive data out of view."
         };

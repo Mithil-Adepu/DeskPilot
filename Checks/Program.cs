@@ -1,4 +1,5 @@
 using DeskPilot;
+await MultiWindow.Test();
 await Steering.Test();
 await Verification.Test();
 await ComputerChecks.Run();
