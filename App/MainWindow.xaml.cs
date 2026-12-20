@@ -120,6 +120,8 @@ public partial class MainWindow : Window
         Targets.SelectionChanged += (_, _) => { Auto.IsChecked = false; PinSelection(); };
         Extra.SelectionChanged += (_, _) => PinSelection();
         Width = Math.Min(Width, SystemParameters.WorkArea.Width); Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+        Samples.ItemsSource=new[]{"Examples…","Read visible text","Find text deadline","Scroll down","Next tab","Click Help","Summarize the visible document in three bullets with dates and owners."};
+        Samples.SelectedIndex=0;
         Minutes.ItemsSource=new[]{10,30,60};Minutes.SelectedItem=10;
         Budget.ItemsSource = new[] { 1, 3, 5, 10, 20, 40 }; Budget.SelectedItem = 5;
         SourceInitialized += (_, _) =>
@@ -196,6 +198,28 @@ public partial class MainWindow : Window
         Targets.ItemsSource = Win.Windows(); Extra.ItemsSource = Targets.ItemsSource;
         Targets.SelectedItem = prior; PinSelection(); Auto.IsChecked = false;
     }
+    void LoadSample(object sender,System.Windows.Controls.SelectionChangedEventArgs args)
+    {
+        if(Samples.SelectedIndex<=0)return;
+        var sample=(string)Samples.SelectedItem;
+        Samples.SelectedIndex=0;
+        if(Goal.Text.Length>0 && MessageBox.Show(this,"Replace task text?","Example",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+        Goal.Text=sample;Stages.IsChecked=false;Expected.Clear();Auto.IsChecked=false;
+        Report("Example loaded. Choose Offline for exact commands or Auto for local-first routing.");
+    }
+    void ToggleResult(object sender,RoutedEventArgs args)
+    {
+        var show=ResultText.Visibility!=Visibility.Visible;
+        ResultText.Visibility=show?Visibility.Visible:Visibility.Collapsed;
+        Log.Visibility=show?Visibility.Collapsed:Visibility.Visible;
+        ResultButton.Content=show?"Activity":"Show result";
+    }
+    void ResetResult()
+    {
+        if(ResultText.Visibility==Visibility.Visible)ToggleResult(this,new());
+        ResultText.Clear();ResultButton.Visibility=Visibility.Collapsed;RunSummary.Text="Activity";
+        lastResult="";
+    }
     void Report(string text)
     {
         Log.AppendText(text + Environment.NewLine); Log.ScrollToEnd();
@@ -269,7 +293,7 @@ public partial class MainWindow : Window
     {
         if (MessageBox.Show("Erase checkpoints, tasks, context, notes and keys?", "DeskPilot", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         try { SaveRemaining(""); File.Delete(FileName); File.Delete(FileName + ".tmp"); } catch { Report("Could not remove saved data."); return; }
-        enlarged?.Close(); OpenSecret.Clear(); Secret.Clear(); Tree.Clear(); ClickPreview.Source = null; lastResult = ""; Notes.Clear(); Facts.Clear(); tasks.Clear(); Routines.ItemsSource = null; Routines.Text = ""; Goal.Clear(); Expected.Clear(); Log.Clear(); ScreenTitle.Text = "Observation"; Indicator.Text = "";
+        enlarged?.Close(); OpenSecret.Clear(); Secret.Clear(); Tree.Clear(); ClickPreview.Source = null; ResetResult(); Notes.Clear(); Facts.Clear(); tasks.Clear(); Routines.ItemsSource = null; Routines.Text = ""; Goal.Clear(); Expected.Clear(); Log.Clear(); ScreenTitle.Text = "Observation"; Indicator.Text = "";
     }
     void Render(View view)
     {
@@ -359,7 +383,7 @@ public partial class MainWindow : Window
     async void Start(bool preview)
     {
         if (running != null) return;
-        Log.Clear(); lastResult = "";
+        Log.Clear(); ResetResult();
         if (Targets.SelectedItem is not WindowRef target) { Report("Choose an open, non-minimized window."); return; }
         int mode = Provider.SelectedIndex;
         var route=Routing.Choose(mode,Goal.Text,Stages.IsChecked==true);
@@ -432,6 +456,15 @@ public partial class MainWindow : Window
                     _ => new LocalForm()
                 };
                 var metrics=new RunMetrics();
+                var clock=System.Diagnostics.Stopwatch.StartNew();
+                void UpdateSummary()
+                {
+                    RunSummary.Text=$"{route} · {clock.Elapsed:mm\\:ss} · {metrics.Turns}/{job.Budget} turns · {metrics.Actions} actions";
+                    RunSummary.ToolTip=$"{metrics.Reviews} reviews · {metrics.Verified} verified edits · {metrics.Tokens} reported tokens";
+                }
+                var timer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
+                timer.Tick+=(_,_)=>UpdateSummary();
+                UpdateSummary();timer.Start();
                 string result;
                 try
                 {
@@ -452,8 +485,10 @@ public partial class MainWindow : Window
                     }
                     else result=await Agent.Run(job,desktop,Create(),Report,cts.Token,Checkpoint,metrics);
                 }
-                finally {Report($"{metrics.Turns} turns · {metrics.Reviews} reviews · {metrics.Actions} actions · {metrics.Verified} verified edits · {metrics.Tokens} tokens");}
+                finally {timer.Stop();UpdateSummary();Report($"{metrics.Turns} turns · {metrics.Reviews} reviews · {metrics.Actions} actions · {metrics.Verified} verified edits · {metrics.Tokens} tokens");}
                 Report(result);
+                ResultText.Text=result;
+                ResultButton.Visibility=Visibility.Visible;
                 string prefix = route==Route.Command?"Local result · ":"Model result · ";
                 lastResult = result.StartsWith(prefix, StringComparison.Ordinal) ? result[prefix.Length..] : "";
             }

@@ -130,7 +130,9 @@
    <Grid Grid.Column="2">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="0.65*" MinHeight="105"/></Grid.RowDefinitions>
     <Border Style="{StaticResource card}" Name="TaskCard"><StackPanel>
-     <DockPanel Margin="0,0,0,9"><TextBlock FontSize="18" FontWeight="SemiBold">What should I do?</TextBlock></DockPanel>
+     <DockPanel Margin="0,0,0,9">
+      <ComboBox Name="Samples" DockPanel.Dock="Right" Width="156" AutomationProperties.Name="Load example" SelectionChanged="LoadSample" ToolTip="Insert an example without running it"/>
+      <TextBlock FontSize="18" FontWeight="SemiBold">What should I do?</TextBlock></DockPanel>
      <TextBox Name="Goal" TextChanged="MemoryChanged" AutomationProperties.Name="Task" Height="72" AcceptsReturn="True" MaxLength="2400"/>
      <DockPanel Margin="0,10,0,0">
       <Button DockPanel.Dock="Right" Click="Run" Background="#116553" Foreground="White" Margin="8,0,0,0">Run task</Button>
@@ -154,7 +156,11 @@
     </Border>
     <Border Grid.Row="2" Style="{StaticResource card}" Padding="14,10">
      <DockPanel>
-      <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold">Activity</TextBlock>
+      <DockPanel DockPanel.Dock="Top">
+       <Button Name="ResultButton" DockPanel.Dock="Right" Padding="8,2" Visibility="Collapsed" Click="ToggleResult">Show result</Button>
+       <TextBlock Name="RunSummary" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" FontWeight="SemiBold">Activity</TextBlock>
+      </DockPanel>
+      <TextBox Name="ResultText" Visibility="Collapsed" IsReadOnly="True" AutomationProperties.Name="Task result" BorderThickness="0" Background="Transparent"/>
       <TextBox Name="Log" AutomationProperties.Name="Activity and field results" IsReadOnly="True" Background="Transparent" BorderThickness="0" Padding="0,6" Foreground="#34505A"/>
      </DockPanel>
     </Border>
