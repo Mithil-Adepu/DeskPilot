@@ -1,6 +1,16 @@
 # DeskPilot for Windows 11
 
-**Local development branch · 0.10.0-dev.1**. The active goal is general Windows computer use. Older release and QA documents under Development describe the preceding reliability candidate. This branch is not a public release.
+**Local development branch · 0.11.0-dev.1**. The active goal is general Windows computer use. Older release and QA documents under Development describe the preceding reliability candidate. This branch is not a public release.
+
+## Files and documents
+
+Use **Files and documents** directly from the main panel. The offline tools work without a window target or API key. Select files, choose the destination, then preview. Review the operation list above the draft contents. **Apply plan** asks for final confirmation. Changes to the selection or instructions discard the preview.
+
+- Group documents by extension into subfolders, add a filename prefix, move or copy files. Use the original folder as the destination to rename in place. Grouping and prefixing move the originals.
+- Combine selected .txt and .md files in displayed order, or write a new multiline UTF-8 .txt or .md document. A completed desktop model response is available as editable draft text until another run or inspection.
+- For natural language tasks choose a connected cloud provider on the main screen, then **Ask AI to plan** inside the file window. Example — “Copy these reports into year folders based on dates in their filenames. Leave unrecognized files alone.” A single request sends your file instruction, selected filenames, IDs and sizes. Only opt in to text if you intend to send the full selected plain text and Markdown contents. No folder paths, saved preferences or screenshots are added by this planner. Check for private data in names and instructions. API charges may apply.
+- One batch supports up to 40 selected files, 128 MiB each, and up to 32,000 bytes of source text combined. Only supported document, image and media extensions appear in the picker. Only one optional folder level is supported. For moves use the same drive. File automation is intended for ordinary local folders under your control. Avoid synced, shared or concurrently modified folders.
+- Execution checks SHA-256 digests, refuses overwrites and stops on detected conflicts. A batch can partially complete. Stop takes effect at operation checkpoints. **Undo last batch** restores moves if the original paths are available and moves unchanged new files into DeskPilot Recovery. Undo stops on changed data. Empty folders remain. Closing the file window discards its undo history. Preview and undo are not a filesystem sandbox or a backup.
 
 ## Work across apps
 
@@ -18,8 +28,8 @@ DeskPilot is a personal desktop assistant. Choose the windows it can work in, de
 
 ## Install or update
 
-1. Download **DeskPilot-0.10.0-dev.1-win-x64.zip** and the matching SHA-256 file from the local handoff. GitHub's separate source archives require building. The executable is unsigned.
-2. In PowerShell, run `Get-FileHash .\DeskPilot-0.10.0-dev.1-win-x64.zip -Algorithm SHA256` in your downloads folder. Compare the result with the published checksum.
+1. Download **DeskPilot-0.11.0-dev.1-win-x64.zip** and the matching SHA-256 file from the local handoff. GitHub's separate source archives require building. The executable is unsigned.
+2. In PowerShell, run `Get-FileHash .\DeskPilot-0.11.0-dev.1-win-x64.zip -Algorithm SHA256` in your downloads folder. Compare the result with the published checksum.
 3. Right-click the ZIP and choose **Extract All** into a new folder. Run **DeskPilot.exe** as a regular user. Keep its files together. The .NET runtime is included.
 4. To update, close DeskPilot and open the executable from the new folder. This candidate uses separate encrypted settings for the current Windows account. Delete the old application folder only when you no longer need it.
 
