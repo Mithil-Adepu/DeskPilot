@@ -2,13 +2,15 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
-    <Version>0.19.1</Version>
+    <Version>1.0.0</Version>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <UseWPF>true</UseWPF>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Core/Core.csproj"/>
+    <Content Include="../Development/1.0-ACCEPTANCE.md" Link="Development/1.0-ACCEPTANCE.md" CopyToPublishDirectory="Always"/>
+    <Content Include="../Checks/Fixtures/*" Link="Checks/Fixtures/%(Filename)%(Extension)" CopyToPublishDirectory="Always"/>
     <Content Include="../Practice.html" Link="Practice.html" CopyToPublishDirectory="Always"/>
     <Content Include="../README.md" Link="README.md" CopyToPublishDirectory="Always"/>
   </ItemGroup>

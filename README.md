@@ -1,6 +1,27 @@
 # DeskPilot for Windows 11
 
-**Local development branch · 0.11.0-dev.1**. The active goal is general Windows computer use. Older release and QA documents under Development describe the preceding reliability candidate. This branch is not a public release.
+**1.0.0 · local Windows validation build**. Use the ZIP from the local handoff. Start with [Install or update](#install-or-update) and the [Windows acceptance guide](Development/1.0-ACCEPTANCE.md). Windows behavior, speed on the target laptop and live provider quality still need independent tests.
+
+## Everyday desktop tasks
+
+Start with **Inspect locally**. Use **Examples…** to load a task without executing it. In **Offline · local commands and forms**, try `read visible text`, `find text deadline`, `click Help`, `scroll down`, `scroll up`, `next tab` or `previous tab`. Reading uses static accessible text. Click requires one exact enabled button, link, menu item or tab on a complete view. Inspect again after changing tabs. For editable fields use one `label = value` per line.
+
+**Auto** routes these commands and simple field mappings to the local engine. It asks before using Gemini for other desktop tasks. Choose Offline explicitly for private work. File planning has a separate AI button. **Show result** switches between the answer and the activity log. Hover over the run summary for review, edit and token counts.
+
+## Multi-step tasks
+
+Select Gemini, OpenAI or Auto, enable **Run a sequence of tasks**, and give one instruction and one visible completion phrase per line. For example, with two selected local documents containing distinct headings, try
+
+```text
+Switch to the project notes => Project milestones
+Switch to the meeting notes => Meeting agenda
+```
+
+Use 1–12 stages. Each stage gets a fresh planner. The selected windows and turn budget carry over. Repeated background facts belong in context. A phrase already on the screen skips that stage. Choose unique phrases that appear only at the intended destination. A missing phrase stops the sequence even if a model claims success. Automatic edits are disabled. Stop at any time. With a pending cloud action, **Reinspect** discards the remaining actions and asks the planner again.
+
+**Save unfinished stages on this PC** keeps one DPAPI-encrypted checkpoint in `%LOCALAPPDATA%\DeskPilot\workflow-v1.dat`. It contains the remaining instructions and phrases, which may themselves be sensitive. Completion removes it. **Load remaining** replaces the current task after confirmation. Check for partial changes, reapply corrections, select the windows again, inspect and run. Loading restores no approvals, screenshots, sharing choices or provider conversation. **Discard** removes the checkpoint. Use one instance. A crash can leave a stale checkpoint.
+
+After a reviewed browser action, a detected new page in the same window may trigger a separate sharing prompt for cloud runs. Check the actual address and content, including same-title tabs, before accepting. The prompt invalidates remaining grouped actions. Unrecognized transitions, browser chrome, dialogs and popups may require manual intervention and a new selection. UI Automation cannot reliably distinguish every single-page change.
 
 ## Files and documents
 
@@ -22,22 +43,22 @@ For a window switch, Gemini can request up to six already observed static text e
 
 DeskPilot is a personal desktop assistant. Choose the windows it can work in, describe a task, review the proposed actions and watch the result. It can inspect desktop controls, work with browser pages and use the public [OpenAI computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use/). You can also run Gemini or fill a form offline. The app uses C# and WPF. All model inference happens remotely, so you do not need a GPU, model download, server or browser extension.
 
-[Download the Windows x64 build](https://github.com/Mithil-Adepu/DeskPilot/releases) · [Windows checks](https://github.com/Mithil-Adepu/DeskPilot/actions/workflows/windows.yml) · [Source](https://github.com/Mithil-Adepu/DeskPilot)
+[Windows checks](https://github.com/Mithil-Adepu/DeskPilot/actions/workflows/windows.yml) · [Source](https://github.com/Mithil-Adepu/DeskPilot)
 
-**Supervised preview.** An AI can misread the screen or be misled by page content. Use a clean, low-risk window and stay at the keyboard. The app controls your actual Windows session. It has no sandbox or undo. Performance on an older i3 with 8 GB of RAM and real-world success rates have yet to be measured.
+**Supervised preview.** An AI can misread the screen or be misled by page content. Use a clean, low-risk window and stay at the keyboard. The app controls your actual Windows session. Desktop actions have no general sandbox or undo. Performance on an older i3 with 8 GB of RAM and real-world success rates have yet to be measured.
 
 ## Install or update
 
-1. Download **DeskPilot-0.11.0-dev.1-win-x64.zip** and the matching SHA-256 file from the local handoff. GitHub's separate source archives require building. The executable is unsigned.
-2. In PowerShell, run `Get-FileHash .\DeskPilot-0.11.0-dev.1-win-x64.zip -Algorithm SHA256` in your downloads folder. Compare the result with the published checksum.
+1. Download **DeskPilot-1.0.0-win-x64.zip** and the matching SHA-256 file from the local handoff. GitHub's separate source archives require building. The executable is unsigned.
+2. In PowerShell, run `Get-FileHash .\DeskPilot-1.0.0-win-x64.zip -Algorithm SHA256` in your downloads folder. Compare the result with the published checksum.
 3. Right-click the ZIP and choose **Extract All** into a new folder. Run **DeskPilot.exe** as a regular user. Keep its files together. The .NET runtime is included.
-4. To update, close DeskPilot and open the executable from the new folder. This candidate uses separate encrypted settings for the current Windows account. Delete the old application folder only when you no longer need it.
+4. To update, close DeskPilot and open the executable from the new folder. This build uses the desktop preview settings for the current Windows account. Keep the previous executable for rollback. Delete the old application folder only when you no longer need it.
 
 ## Try a free task first
 
 Open **Practice.html** from the extracted folder in a separate Chrome, Edge or Brave window. Keep it visible. This sample page has no server or submit action.
 
-1. In DeskPilot, click **Refresh**, choose the **DeskPilot practice** window, then choose **Offline · exact field names**.
+1. In DeskPilot, click **Refresh**, choose the **DeskPilot practice** window, then choose **Offline · local commands and forms**.
 2. Click **Inspect locally**. Check that the observation lists editable fields named **First name** and **City**. If your browser reports different names, use those labels.
 3. Paste both lines into **What should I do?** and select **Run task**.
 
@@ -76,19 +97,19 @@ Put `Preview for Mira in Pune` in **Stop when this text appears**. Choose **Run 
 ## Run controls
 
 - **Inspect locally** shows the accessible controls or a selected-window capture without contacting a provider. It checks up to 550 nodes, displays up to 110 controls and truncates labels at 130 characters. Limited or inaccessible apps can show incomplete information.
-- **Additional windows** allows up to five selected windows in total for cloud runs. Each switch requires review. Detected document changes require refreshing and selecting the new target. Isolate one page per browser window. Close unrelated tabs and watch for navigation.
+- **Additional windows** allows up to five selected windows in total for cloud runs. Each switch requires review. Refresh and select a new target if a document change stops the run. Close unrelated tabs and watch for navigation.
 - **Observation** shows the current controls or JPEG. Pointer actions display a target marker or drag path. Keep the target visible, avoid moving or resizing it during execution, and release modifier keys. The app checks window identity, focus and layout before input. It compares image regions for coordinate actions.
 - **Allow once** runs the reviewed action. Independent empty fields and a Select All plus type gesture can share a review. Scroll through all proposed values before approving a group. Clicks, Enter and window switches get separate reviews.
 - **Auto-fill empty fields** lets Gemini or offline mode fill detected empty, writable Edit fields with single-line text without prompting. Some sites save changes immediately. This option is unavailable for OpenAI pointer and keyboard input.
 - **Correction** and **Skip and replan** discard the pending action and remaining group, send your correction on the next cloud request and keep the current session. You need a remaining request. Previously completed edits stay in place.
 - **Stop when this text appears** checks the current accessible text, headings and status bars for a case-insensitive substring. This can stop a run before the first request if the text is already present. It does not read pixels or prove a server-side outcome. With a requested check, a completion claim without a match is labeled **Unverified**.
 - **Pause** takes effect between operations. **Resume** continues. **Stop** or **Ctrl + Alt + F8** cancels remaining work. Use the button if the hotkey is unavailable. An in-flight request or native operation may finish first.
-- **Request limit** defaults to five and goes up to 40. A ten-minute timer includes pauses. Each cloud response can propose multiple actions. Offline mode counts local planning turns. Activity shows actions and reported tokens. Provider pricing varies and a request limit is separate from a spending limit.
+- **Request limit** defaults to five and goes up to 40. The default ten-minute timer includes pauses. Sequences can extend it to 30 or 60 minutes. Each cloud response can propose multiple actions. Offline mode counts local planning turns. Activity shows actions and reported tokens. Provider pricing varies and a request limit is separate from a spending limit.
 - **Save task** stores the current goal under a name. Pick that name later to restore the goal. Select windows, expected text and permissions for each run. **Personal context** is shared only if you check **Include saved context**.
 
 ## Boundaries and privacy
 
-Windows UI Automation handles editable fields and named controls. Native Windows input supports pointer moves, clicks, double-clicks, right-clicks, drags, vertical scrolling, single-line Unicode typing, navigation keys, Find and Select All. The available actions vary by provider. There is no command execution tool. Unsupported actions stop the run. Gemini can replan up to twice for a stale control detected before input. Repeated identical groups are stopped before a third attempt.
+Windows UI Automation handles editable fields and named controls. Native Windows input supports pointer moves, clicks, double-clicks, right-clicks, drags, vertical scrolling, single-line Unicode typing, navigation keys, native application Find and Select All. The available actions vary by provider. There is no command execution tool. Unsupported actions stop the run. Gemini can replan up to twice for a stale control detected before input. Repeated identical groups are stopped before a third attempt.
 
 Handle sign-in, verification codes, CAPTCHAs, purchases, deletions and submission yourself. Do not select terminals, password managers, banking or administrative windows. The planner is instructed to stop at sensitive steps. Password detection is best effort. Clicks and keystrokes can still have external consequences. Use a separate browser profile with limited permissions for experiments.
 

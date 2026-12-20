@@ -13,3 +13,19 @@ User-authored task notes in DPAPI settings, local keyword selection, per-run exc
 
 ## Local 0.11.0-dev.1
 Added selected-file planning with offline templates, one-request Gemini or OpenAI proposals, editable desktop results, conflict checks, verification and session undo. File plans never launch programs or follow paths supplied by a provider. Tests use temporary local files and mock network handlers. Real Windows activation, file dialogs, locked files, reparse points and UI timing remain on the integrated acceptance checklist. Next focus is controlled browser navigation across documents and temporary dialogs.
+
+## Integrated local builds through 1.0
+
+| Build | Implemented | Windows acceptance needed |
+|---|---|---|
+| 0.12 | Reviewed browser tab changes and renewed page scope | Same-title pages, redirects, overlays |
+| 0.13 | Shared turn budget and visible stage checks | Multi-app sequences with distinctive text |
+| 0.14 | User-directed inspection and bounded pre-input replanning | Resizing, replacement and pause |
+| 0.15 | Deterministic local commands with consent for Gemini fallback | Routing, privacy and provider costs |
+| 0.16 | Encrypted remaining stages, fresh authorization and longer timers | Restart and partially executed stages |
+| 0.17 | Examples, usage summary and result viewer | Small screens and scaling |
+| 0.18 | Batched UIA metadata, fewer image copies and content-based loop detection | Latency and memory on the i3 |
+| 0.19 | Browser focus containment, disabled-window stop and integrated failure tests | Native input, dialog handling and tab isolation |
+| 1.0 | Combined validation package and acceptance instructions | See [acceptance guide](1.0-ACCEPTANCE.md) |
+
+History above records earlier plans. Open research includes planning quality, persistent memory beyond keyword notes, difficult nested dialogs and reliable browser identity. No physical release sign-off yet.
