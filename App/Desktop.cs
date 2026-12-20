@@ -73,7 +73,9 @@ internal static class Win
             SelectObject(buffer, old);
             var scale = Math.Min(1, 1120.0 / Math.Max(w, h));
             var crop = new Int32Rect(box.Left - outer.Left, box.Top - outer.Top, box.Right - box.Left, box.Bottom - box.Top);
-            var source = Imaging.CreateBitmapSourceFromHBitmap(bmp, 0, crop, BitmapSizeOptions.FromWidthAndHeight(Math.Max(1, (int)(crop.Width * scale)), Math.Max(1, (int)(crop.Height * scale))));
+            var full = Imaging.CreateBitmapSourceFromHBitmap(bmp, 0, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+            BitmapSource source = new CroppedBitmap(full,crop);
+            if(scale<1)source=new TransformedBitmap(source,new System.Windows.Media.ScaleTransform(scale,scale));
             width = source.PixelWidth; height = source.PixelHeight;
             var encoder = new JpegBitmapEncoder { QualityLevel = 72 };
             encoder.Frames.Add(BitmapFrame.Create(source));
@@ -96,7 +98,7 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
     Scope Current(bool geometry = false)
     {
         var live = Scope.Read(window);
-        if (window.Title != live.Title) throw new TargetChanged("Window title changed. Refresh and select the intended page again.");
+        if (window.Title != live.Identity.Title) throw new TargetChanged("Window title changed. Refresh and select the intended page again.");
         (binding ??= live).Check(live);
         if (geometry && (!Win.GetWindowRect(hwnd, out var box) || !bounds.Equals(box) || !surface.Equals(live.Surface)))
             throw new InvalidOperationException("Window or document moved or resized. Inspect again.");
@@ -115,13 +117,13 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
         var active = Current();
         var root = active.Root;
         surface = active.Surface;
-        var title = active.Title;
+        var title = active.Identity.Title;
         if (!Win.GetWindowRect(hwnd, out bounds)) throw new InvalidOperationException("No window bounds.");
         var walker = TreeWalker.ControlViewWalker;
-        int visited = 0;
+        int visited = 0; bool clipped=false;
         void Walk(AutomationElement parent, int depth)
         {
-            if (depth > 30) return;
+            if (depth > 30) { clipped=true; return; }
             for (var item = walker.GetFirstChild(parent); item != null; item = walker.GetNextSibling(item))
             {
                 token.ThrowIfCancellationRequested();
@@ -144,6 +146,7 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
                     }
                     if (role=="Edit" && observed==null) state="unsupported";
                     if (!info.IsEnabled) state = "disabled";
+                    if (name.Length > 130 && role=="Edit") clipped=true;
                     if (name.Length > 0 || role == "Edit")
                     {
                         int id = elements.Count + 1;
@@ -159,7 +162,7 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
         int width = 0, height = 0;
         image = vision ? Win.Snapshot(hwnd, surface, out width, out height) : null;
         Current(true);
-        return new View(title, elements.Values.Select(e => e.Data).ToArray(), image, Width: width, Height: height, Truncated: visited >= 550 || elements.Count >= 110);
+        return new View(title, elements.Values.Select(e => e.Data).ToArray(), image, Width: width, Height: height, Truncated: clipped || visited >= 550 || elements.Count >= 110);
     }, token);
 
     public async Task<Decision> Review(Proposal[] proposals, CancellationToken token)

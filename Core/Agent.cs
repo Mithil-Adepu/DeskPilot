@@ -41,7 +41,7 @@ public static class Agent
         {
             case "done": case "help": case "wait": case "observe": return false;
             case "set" when target?.Role == "Edit" && s.Text.Length > 0:
-                return !(autoFill && target.EmptyEditable && s.Text.All(c => !char.IsControl(c)));
+                return !(autoFill && !v.Truncated && target.EmptyEditable && s.Text.All(c => !char.IsControl(c)));
             case "switch" when v.Windows?.Any(w => w.Id == s.Id && w.Id != v.ActiveId) == true:
             case "click" when target != null:
             case "type" when s.Text.Length > 0 && s.Text.All(c => !char.IsControl(c)):
@@ -114,7 +114,7 @@ public static class Agent
             repeats = signature == last ? repeats + 1 : 0;
             last = signature;
             if (repeats >= 2) return "Stopped after two repeated requests. Check the window.";
-            int approvedUntil = 0;
+            var planned=view; int approvedUntil = 0;
             for (int j = 0; j < turn.Steps.Length; j++)
             {
                 await Checkpoint();
@@ -132,7 +132,7 @@ public static class Agent
                     if (Found(fresh)) return Evidence();
                     if (view.Width != fresh.Width || view.Height != fresh.Height || view.ActiveId != fresh.ActiveId || view.Window != fresh.Window)
                         return "Window changed during a group. Check the new view.";
-                    if (s.Action is "set" or "click" && view.Controls.FirstOrDefault(c => c.Id == s.Id) is { } oldField &&
+                    if (s.Action is "set" or "click" && planned.Controls.FirstOrDefault(c => c.Id == s.Id) is { } oldField &&
                         !fresh.Controls.Any(c => c == oldField))
                         return "Field changed while filling. Review the remaining entries.";
                     view = fresh;

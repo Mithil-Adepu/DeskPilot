@@ -40,7 +40,8 @@
       <Path Data="M7 7 L24 14 L17 17 L14 24 Z" Fill="#102C33" Stretch="Uniform" Width="21" Height="21"/>
     </Border>
     <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Margin="10,0,22,0" Foreground="White" FontSize="22" FontWeight="SemiBold">DeskPilot</TextBlock>
-    <TextBlock Name="Status" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="#BCDED9">Ready · Ctrl + Alt + F8 to stop</TextBlock>
+    <TextBlock Name="Shortcut" DockPanel.Dock="Right" Foreground="White" Margin="6,0,12,0" VerticalAlignment="Center" FontSize="12">Checking shortcut</TextBlock>
+    <TextBlock Name="Status" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="#BCDED9">Ready</TextBlock>
    </DockPanel>
   </Border>
   <Grid Grid.Row="1" Margin="15">
@@ -99,13 +100,14 @@
      <DockPanel Margin="0,10,0,0">
       <Button DockPanel.Dock="Right" Click="Run" Background="#116553" Foreground="White" Margin="8,0,0,0">Run task</Button>
       <Button DockPanel.Dock="Right" Click="RemoveRoutine" Margin="6,0,0,0" Padding="9,6">Remove</Button>
-      <Button DockPanel.Dock="Right" Click="SaveRoutine" Margin="6,0,0,0" Padding="9,6">Save task</Button>
+      <Button DockPanel.Dock="Right" Name="SaveGoal" Click="SaveRoutine" Margin="6,0,0,0" Padding="9,6">Save task</Button>
       <ComboBox Name="Routines" IsEditable="True" AutomationProperties.Name="Saved task name" ToolTip="Type a name or pick a task" SelectionChanged="LoadRoutine"/>
      </DockPanel>
     </StackPanel></Border>
     <Border Grid.Row="1" Style="{StaticResource card}" Margin="0,12" Padding="12" Background="#193942">
      <DockPanel>
       <DockPanel DockPanel.Dock="Top">
+       <Button Name="Zoom" DockPanel.Dock="Right" Margin="8,0,0,0" Padding="7,2" Click="OnZoom" Visibility="Collapsed">Enlarge</Button>
        <TextBlock Name="Indicator" DockPanel.Dock="Right" Foreground="#A1DCD1" FontSize="12"/>
        <TextBlock Name="ScreenTitle" Foreground="White" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap">Observation</TextBlock>
       </DockPanel>
@@ -118,13 +120,13 @@
     <Border Grid.Row="2" Style="{StaticResource card}" Padding="14,10">
      <DockPanel>
       <TextBlock DockPanel.Dock="Top" FontWeight="SemiBold">Activity</TextBlock>
-      <TextBox Name="Log" IsReadOnly="True" Background="Transparent" BorderThickness="0" Padding="0,6" Foreground="#34505A"/>
+      <TextBox Name="Log" AutomationProperties.Name="Activity and field results" IsReadOnly="True" Background="Transparent" BorderThickness="0" Padding="0,6" Foreground="#34505A"/>
      </DockPanel>
     </Border>
     <Border Name="Approval" Grid.Row="0" Background="#FFF1CF" CornerRadius="12" Padding="14" Visibility="Collapsed">
      <StackPanel>
       <TextBlock Name="ApprovalTitle" FontWeight="Bold">Review the next action</TextBlock>
-      <TextBox Name="Details" IsReadOnly="True" Margin="0,6" Height="86"/>
+      <TextBox Name="Details" AutomationProperties.Name="Proposed actions" IsReadOnly="True" Margin="0,6" Height="110"/>
       <DockPanel Name="Steer" Margin="0,0,0,7">
        <Button Name="Revise" DockPanel.Dock="Right" Margin="5,0,0,0" Click="OnRevise" Padding="9,5">Skip and replan</Button>
        <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,7,0">Correction</TextBlock>

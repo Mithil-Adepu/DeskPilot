@@ -19,6 +19,13 @@ static class Regression
     }
     public static async Task Run()
     {
+        var original=new TargetIdentity(1,2,"same","document A");
+        original.Require(original with {});
+        foreach(var other in new[]{original with {Handle=2},original with{Process=3},original with{Document="document B"},original with{Title="different"}})
+        {
+            try{original.Require(other);throw new Exception("Changed document accepted");}
+            catch(TargetChanged){}
+        }
         var view=new View("Same",[
             new(1,"Edit","City *",true){Identity="1"},
             new(2,"Edit","Name",true){Identity="2"},
