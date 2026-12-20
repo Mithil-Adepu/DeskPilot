@@ -1,6 +1,7 @@
 namespace DeskPilot;
-
 static class Program
 {
-    [STAThread] public static void Main() => new System.Windows.Application().Run(new MainWindow());
+    [STAThread]
+    public static int Main(string[] args) =>
+        args is ["--smoke-test"] ? Smoke.Run() : new System.Windows.Application().Run(new MainWindow());
 }
