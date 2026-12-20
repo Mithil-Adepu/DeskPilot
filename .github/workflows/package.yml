@@ -1,0 +1,41 @@
+name: Package Windows release
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build and test the tagged code
+        shell: pwsh
+        run: ./Verify-Windows.ps1
+      - name: Archive the tested app and compute SHA-256
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content App/DeskPilot.csproj -Raw)).Project.PropertyGroup.Version
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw 'Tag and project versions differ' }
+          $name = "DeskPilot-$version-win-x64.zip"
+          Get-ChildItem publish -Recurse -Filter '*.pdb' | Remove-Item
+          [System.IO.Compression.ZipFile]::CreateFromDirectory("$PWD/publish", "$PWD/$name")
+          $hash = (Get-FileHash $name -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $name" | Set-Content "$name.sha256" -Encoding ascii
+          Write-Output "$hash  $name"
+          "ARCHIVE=$name" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Attach to the matching draft for review
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $draft = gh release view "$env:GITHUB_REF_NAME" --json isDraft --jq .isDraft
+          if ($LASTEXITCODE -ne 0 -or $draft -ne 'true') { throw 'Create a matching draft release before pushing a version tag' }
+          gh release upload "$env:GITHUB_REF_NAME" "$env:ARCHIVE" "$env:ARCHIVE.sha256" --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Draft upload failed' }
