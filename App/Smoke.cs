@@ -26,9 +26,20 @@ internal static class Smoke
                 if (field.Text!="Pune") throw new InvalidOperationException("Value not committed");
                 var updated = await desktop.Inspect(timeout.Token);
                 if (updated.Controls.Any(c=>c.Name=="Practice input"&&c.EmptyEditable)) throw new InvalidOperationException("State not updated");
+                if(updated.Width<1||updated.Height<1)throw new InvalidOperationException("Bad screenshot dimensions");
+                await desktop.Execute(new Step("click","Click fixture",edit.Id),timeout.Token);
+                await Task.Delay(250);
+                if(!field.IsKeyboardFocused)throw new InvalidOperationException("Click failed");
+                await desktop.Inspect(timeout.Token);
+                await desktop.Execute(new Step("key","Select text",Text:"SelectAll"),timeout.Token);
+                await Task.Delay(200);
+                await desktop.Inspect(timeout.Token);
+                await desktop.Execute(new Step("type","Enter sample text",Text:"Mira 42"),timeout.Token);
+                await Task.Delay(250);
+                if(field.Text!="Mira 42")throw new InvalidOperationException("Keyboard readback failed");
                 app.Shutdown(0);
             } catch(Exception ex) {
-                Console.Error.WriteLine(ex);
+                System.IO.File.WriteAllText("smoke-failure.txt",ex.ToString());
                 app.Shutdown(1);
             }
         };

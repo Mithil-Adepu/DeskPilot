@@ -29,8 +29,6 @@ internal static class Win
     [DllImport("user32")] internal static extern nint WindowFromPoint(System.Drawing.Point point);
     [DllImport("user32")] internal static extern nint GetAncestor(nint hwnd, uint flags);
     [DllImport("user32")] internal static extern bool SetCursorPos(int x, int y);
-    [DllImport("user32")] internal static extern void mouse_event(uint flags, int x, int y, int data, nuint extra);
-    [DllImport("user32")] internal static extern void keybd_event(byte key, byte scan, uint flags, nuint extra);
     [DllImport("user32")] static extern nint GetDC(nint hwnd);
     [DllImport("user32")] static extern int ReleaseDC(nint hwnd, nint dc);
     [DllImport("user32")] static extern bool PrintWindow(nint hwnd, nint dc, uint flags);
@@ -53,7 +51,8 @@ internal static class Win
         }, 0);
         return result.ToArray();
     }
-    internal static string Snapshot(nint hwnd, Box box)
+    internal static string Snapshot(nint hwnd, Box box) => Snapshot(hwnd,box,out _,out _);
+    internal static string Snapshot(nint hwnd, Box box, out int width, out int height)
     {
         int w = box.Right - box.Left, h = box.Bottom - box.Top;
         if (w < 1 || h < 1 || (long)w * h > 18000000) throw new InvalidOperationException("Resize the selected window.");
@@ -67,6 +66,7 @@ internal static class Win
             SelectObject(buffer, old);
             var scale = Math.Min(1, 1120.0 / Math.Max(w, h));
             var source = Imaging.CreateBitmapSourceFromHBitmap(bmp, 0, Int32Rect.Empty, BitmapSizeOptions.FromWidthAndHeight(Math.Max(1, (int)(w * scale)), Math.Max(1, (int)(h * scale))));
+            width=source.PixelWidth; height=source.PixelHeight;
             var encoder = new JpegBitmapEncoder { QualityLevel = 72 };
             encoder.Frames.Add(BitmapFrame.Create(source));
             using var ms = new MemoryStream();
@@ -84,7 +84,6 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Step, Control?, 
     Win.Box bounds;
     string title = "";
     string? image;
-    static readonly Dictionary<string, byte> Keys = new() { ["Tab"] = 9, ["ShiftTab"] = 9, ["Down"] = 40, ["Up"] = 38, ["Escape"] = 27, ["Enter"] = 13 };
     void Check()
     {
         Win.GetWindowThreadProcessId(hwnd, out var pid);
@@ -129,8 +128,9 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Step, Control?, 
         }
         Walk(root, 0);
         token.ThrowIfCancellationRequested();
-        image = vision ? Win.Snapshot(hwnd, bounds) : null;
-        return new View(title, elements.Values.Select(e => e.Data).ToArray(), image);
+        int width=0,height=0;
+        image = vision ? Win.Snapshot(hwnd, bounds,out width,out height) : null;
+        return new View(title, elements.Values.Select(e => e.Data).ToArray(), image,Width:width,Height:height);
     }, token);
 
     public Task<bool> Approve(Step step, Control? target, CancellationToken token) => approve(step, target, image);
@@ -145,30 +145,9 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Step, Control?, 
             if (Win.GetForegroundWindow() != hwnd || AutomationElement.FromHandle(hwnd).Current.Name != title || !Win.GetWindowRect(hwnd, out var b) || !b.Equals(bounds))
                 throw new InvalidOperationException("Focus or layout changed. Run again.");
             token.ThrowIfCancellationRequested();
-            void Mouse(int x, int y)
-            {
-                if (x < b.Left || x >= b.Right || y < b.Top || y >= b.Bottom || !Win.SetCursorPos(x, y) || Win.GetAncestor(Win.WindowFromPoint(new(x, y)), 2) != hwnd)
-                    throw new InvalidOperationException("Target is covered. Move DeskPilot away.");
-                token.ThrowIfCancellationRequested();
-                if (s.Action == "scroll") Win.mouse_event(0x800, 0, 0, s.Text == "up" ? 360 : -360, 0);
-                else Win.mouse_event(6, 0, 0, 0, 0);
-            }
-            if (s.Action == "point" && Win.Snapshot(hwnd, bounds) != image)
-                throw new InvalidOperationException("The image changed. Inspect again before clicking.");
-            if (s.Action == "key")
-            {
-                var shift = s.Text == "ShiftTab";
-                if (shift) Win.keybd_event(16, 0, 0, 0);
-                Win.keybd_event(Keys[s.Text], 0, 0, 0);
-                Win.keybd_event(Keys[s.Text], 0, 2, 0);
-                if (shift) Win.keybd_event(16, 0, 2, 0);
-                return;
-            }
-            if (s.Action is "point" or "scroll")
-            {
-                var x = s.Action == "point" ? s.X : 500;
-                var y = s.Action == "point" ? s.Y : 500;
-                Mouse(b.Left + (b.Right - b.Left) * x / 1000, b.Top + (b.Bottom - b.Top) * y / 1000);
+            if(s.Action is "key" or "type"){Input.Keyboard(hwnd,s,token);return;}
+            if(s.Action is "point" or "scroll" or "right" or "move" or "double" or "drag"){
+                Input.Mouse(hwnd,b,s,image,token);
                 return;
             }
             var (item, data) = elements[s.Id];
@@ -183,10 +162,11 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Step, Control?, 
                 if (vp.Current.IsReadOnly || data.EmptyEditable && vp.Current.Value.Length > 0) throw new InvalidOperationException("Field changed.");
                 token.ThrowIfCancellationRequested();
                 vp.SetValue(s.Text);
+                if(vp.Current.Value!=s.Text)throw new InvalidOperationException("Application changed the entered value. Check the field.");
                 return;
             }
             var point = item.GetClickablePoint();
-            Mouse((int)point.X, (int)point.Y);
+            Input.Mouse(hwnd,b,s,image,token,point);
         }, token);
     }
 }

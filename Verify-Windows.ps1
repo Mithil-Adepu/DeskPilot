@@ -6,5 +6,5 @@ dotnet publish App/DeskPilot.csproj -c Release -r win-x64 --self-contained true 
 if ($LASTEXITCODE -ne 0) {throw 'Windows build failed'}
 $process = Start-Process -FilePath "$PSScriptRoot/publish/DeskPilot.exe" -ArgumentList '--smoke-test' -PassThru
 if (!$process.WaitForExit(45000)) { $process.Kill(); throw 'Native smoke test timed out' }
-if ($process.ExitCode -ne 0) {throw "Native smoke test exited with $($process.ExitCode)"}
-Write-Output 'WPF startup, UI Automation inspection, screenshot, native edit and readback passed.'
+if ($process.ExitCode -ne 0) { if(Test-Path ./smoke-failure.txt){Get-Content ./smoke-failure.txt}; throw "Native smoke test exited with $($process.ExitCode)"}
+Write-Output 'WPF startup, UI Automation inspection, screenshot, native edit, click, keyboard and readback passed.'
