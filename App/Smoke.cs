@@ -10,7 +10,7 @@ internal static class Smoke
     public static int Run()
     {
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        var shell = new MainWindow { ShowActivated = false };
+        var shell = new MainWindow(true) { ShowActivated = false };
         var field = new TextBox { Margin = new Thickness(16), Height = 42 };
         System.Windows.Automation.AutomationProperties.SetName(field,"Practice input");
         var target = new Window { Title="DeskPilot local test", Width=420, Height=180, Content=field };
@@ -37,6 +37,10 @@ internal static class Smoke
                 await desktop.Execute(new Step("type","Enter sample text",Text:"Mira 42"),timeout.Token);
                 await Task.Delay(250);
                 if(field.Text!="Mira 42")throw new InvalidOperationException("Keyboard readback failed");
+                field.Clear();
+                await Task.Delay(160);
+                var offlineResult=await Agent.Run(new Job("Practice input = Offline","",3,true),desktop,new LocalForm(),_=>{},timeout.Token);
+                if(field.Text!="Offline"||!offlineResult.Contains("Filled 1 fields"))throw new InvalidOperationException("Offline loop failed: "+offlineResult);
                 app.Shutdown(0);
             } catch(Exception ex) {
                 System.IO.File.WriteAllText("smoke-failure.txt",ex.ToString());

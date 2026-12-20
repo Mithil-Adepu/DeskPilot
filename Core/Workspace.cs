@@ -1,7 +1,7 @@
 namespace DeskPilot;
 
 // Only the windows explicitly selected for this run can be addressed by the planner.
-public sealed class Workspace((string Title, IDesktop Desktop)[] selected, Action<string> report) : IDesktop
+public sealed class Workspace((string Title, IDesktop Desktop)[] selected, Action<string> report, Action<View>? observed=null) : IDesktop
 {
     int current;
     IDesktop Active => selected[current].Desktop;
@@ -9,7 +9,7 @@ public sealed class Workspace((string Title, IDesktop Desktop)[] selected, Actio
     {
         var view = await Active.Inspect(token);
         var windows = selected.Select((entry, index) => new WindowOption(index + 1, entry.Title)).ToArray();
-        return view with { Windows = windows, ActiveId = current + 1 };
+        var state=view with { Windows = windows, ActiveId = current + 1 };observed?.Invoke(state);return state;
     }
     public Task<bool> Approve(Step step, Control? target, CancellationToken token)
     {
