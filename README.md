@@ -1,5 +1,7 @@
 # DeskPilot for Windows 11
 
+**Local 0.9.1-rc.1 candidate.** Keep v0.9.0 installed separately. Use the candidate ZIP and its matching checksum from this handoff. The public link below still points to the earlier baseline. See Development/NEXT-QA-HANDOFF.md and Development/RELEASE-NOTES.md. Windows acceptance is pending.
+
 DeskPilot is a personal desktop assistant. Choose the windows it can work in, describe a task, review the proposed actions and watch the result. It can inspect desktop controls, work with browser pages and use the public [OpenAI computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use/). You can also run Gemini or fill a form offline. The app uses C# and WPF. All model inference happens remotely, so you do not need a GPU, model download, server or browser extension.
 
 [Download the Windows x64 build](https://github.com/Mithil-Adepu/DeskPilot/releases) · [Windows checks](https://github.com/Mithil-Adepu/DeskPilot/actions/workflows/windows.yml) · [Source](https://github.com/Mithil-Adepu/DeskPilot)
@@ -8,10 +10,10 @@ DeskPilot is a personal desktop assistant. Choose the windows it can work in, de
 
 ## Install or update
 
-1. Download **DeskPilot-0.9.0-win-x64.zip** and the matching SHA-256 file under release assets. GitHub's separate source archives require building. The executable is unsigned.
-2. In PowerShell, run `Get-FileHash .\DeskPilot-0.9.0-win-x64.zip -Algorithm SHA256` in your downloads folder. Compare the result with the published checksum.
+1. Download **DeskPilot-0.9.1-rc.1-win-x64.zip** and the matching SHA-256 file from the local handoff. GitHub's separate source archives require building. The executable is unsigned.
+2. In PowerShell, run `Get-FileHash .\DeskPilot-0.9.1-rc.1-win-x64.zip -Algorithm SHA256` in your downloads folder. Compare the result with the published checksum.
 3. Right-click the ZIP and choose **Extract All** into a new folder. Run **DeskPilot.exe** as a regular user. Keep its files together. The .NET runtime is included.
-4. To update, close DeskPilot and open the executable from the new folder. Saved settings belong to the current Windows account. Delete the old application folder only when you no longer need it.
+4. To update, close DeskPilot and open the executable from the new folder. This candidate uses separate encrypted settings for the current Windows account. Delete the old application folder only when you no longer need it.
 
 ## Try a free task first
 
@@ -28,7 +30,7 @@ City = Pune
 
 4. Check the proposed values and choose **Allow all 2**. DeskPilot reads the values back after writing. Click **Preview** on the page yourself. You should see **Preview for Mira in Pune**.
 
-Offline mode never calls a model. Each label must identify one empty, writable text field. Matching ignores case. Missing, occupied or ambiguous fields need review. Save a task to reuse these values. To start again, reload the page and check that the fields are empty.
+Offline mode never calls a model. Text labels ignore trailing required stars. Reviewed Yes selections and exact options on empty exposed lists are experimental. Choose Show local timings for readback evidence. CheckValue means to inspect before retrying. Each label must identify one empty, writable text field. Matching ignores case. Missing, occupied or ambiguous fields need review. Save a task to reuse these values. To start again, reload the page and check that the fields are empty.
 
 ## Pick an AI provider
 
@@ -56,7 +58,7 @@ Put `Preview for Mira in Pune` in **Stop when this text appears**. Choose **Run 
 ## Run controls
 
 - **Inspect locally** shows the accessible controls or a selected-window capture without contacting a provider. It checks up to 550 nodes, displays up to 110 controls and truncates labels at 130 characters. Limited or inaccessible apps can show incomplete information.
-- **Additional windows** allows up to five selected windows in total for cloud runs. Each switch requires review. A browser window can change pages and tabs. Close unrelated tabs and watch for navigation.
+- **Additional windows** allows up to five selected windows in total for cloud runs. Each switch requires review. Detected document changes require refreshing and selecting the new target. Isolate one page per browser window. Close unrelated tabs and watch for navigation.
 - **Observation** shows the current controls or JPEG. Pointer actions display a target marker or drag path. Keep the target visible, avoid moving or resizing it during execution, and release modifier keys. The app checks window identity, focus and layout before input. It compares image regions for coordinate actions.
 - **Allow once** runs the reviewed action. Independent empty fields and a Select All plus type gesture can share a review. Scroll through all proposed values before approving a group. Clicks, Enter and window switches get separate reviews.
 - **Auto-fill empty fields** lets Gemini or offline mode fill detected empty, writable Edit fields with single-line text without prompting. Some sites save changes immediately. This option is unavailable for OpenAI pointer and keyboard input.
@@ -74,7 +76,7 @@ Handle sign-in, verification codes, CAPTCHAs, purchases, deletions and submissio
 
 - Both cloud modes receive the task, expected text, corrections, selected window titles and any included context. Gemini also receives control names, states and recent action summaries. Google may use free-tier inputs under its [terms](https://ai.google.dev/gemini-api/terms).
 - Window images can include personal data, tabs and other visible content. Images are scaled to a maximum edge of 1120 pixels. OpenAI requires images and uses server-side response history during a run. Review [OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data/) before using sensitive information.
-- **Save on device**, saving a task and removing a task persist both keys, model names, personal context and tasks in `%LOCALAPPDATA%\DeskPilot\settings.dat`. Windows DPAPI encrypts this file for the current user. Software running under that user can potentially decrypt it. **Clear saved data** deletes the local file. It cannot remove provider records.
+- **Save on device**, saving a task and removing a task persist both keys, model names, personal context and tasks in `%LOCALAPPDATA%\DeskPilot\settings-0.9.1-rc1.dat`. Windows DPAPI encrypts this file for the current user. Software running under that user can potentially decrypt it. **Clear saved data** deletes the local file. It cannot remove provider records.
 - Normal runs keep screenshots and activity in memory. Windows CI renders a separate blank test window for layout checks. The test fixture does not load user settings.
 
 ## Build and verify

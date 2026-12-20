@@ -25,7 +25,7 @@ public sealed class OpenAiComputer(HttpClient http, string key, string model) : 
         Finish with a short report of the observed outcome, including anything incomplete.
         """;
     public Task<Turn> Next(Job job, View view, List<string> history, CancellationToken token) =>
-        ProviderErrors.Request(()=>Send(job,view,history,token),token);
+        ProviderErrors.Request(() => Send(job, view, history, token), token);
     async Task<Turn> Send(Job job, View view, List<string> history, CancellationToken token)
     {
         if (string.IsNullOrWhiteSpace(key) || !Regex.IsMatch(model, @"^gpt-[a-z0-9.-]+$"))
@@ -69,24 +69,32 @@ public sealed class OpenAiComputer(HttpClient http, string key, string model) : 
             var inputs = new List<object>();
             if (lastSwitch)
             {
-                inputs.Add(new { type = "function_call_output", call_id = call,
-                    output = JsonSerializer.Serialize(new { view.ActiveId, view.Windows }) });
+                inputs.Add(new
+                {
+                    type = "function_call_output",
+                    call_id = call,
+                    output = JsonSerializer.Serialize(new { view.ActiveId, view.Windows })
+                });
                 inputs.Add(new { role = "user", content = new[] { new { type = "input_image", image_url = image, detail = "original" } } });
             }
             else
             {
-                inputs.Add(new {type="computer_call_output",call_id=call,
-                    output=new {type="computer_screenshot",image_url=image,detail="original"}});
+                inputs.Add(new
+                {
+                    type = "computer_call_output",
+                    call_id = call,
+                    output = new { type = "computer_screenshot", image_url = image, detail = "original" }
+                });
             }
             if (previousGoal != job.Goal)
-                inputs.Add(new {role="user",content="I declined an action. Remaining actions were skipped. Replan from this screenshot. Updated task follows.\n" + job.Goal});
+                inputs.Add(new { role = "user", content = "I declined an action. Remaining actions were skipped. Replan from this screenshot. Updated task follows.\n" + job.Goal });
             body["input"] = inputs;
         }
         using var req = new HttpRequestMessage(HttpMethod.Post, "https://api.openai.com/v1/responses");
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
         req.Content = JsonContent.Create(body);
         using var response = await http.SendAsync(req, token);
-        await ProviderErrors.Check(response,"OpenAI",token);
+        await ProviderErrors.Check(response, "OpenAI", token);
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
         var root = doc.RootElement;
         if (root.GetProperty("status").GetString() != "completed") throw new InvalidDataException("OpenAI stopped before completing this turn.");
@@ -94,8 +102,8 @@ public sealed class OpenAiComputer(HttpClient http, string key, string model) : 
         var calls = output.Where(o => Str(o, "type") is "computer_call" or "function_call").ToArray();
         if (calls.Length == 0)
         {
-            if (output.Any(o=>Str(o,"type")=="message" && o.GetProperty("content").EnumerateArray().Any(p=>Str(p,"type")=="refusal")))
-                return new Turn([new("help","OpenAI declined the request. Take over manually.")],Usage(root));
+            if (output.Any(o => Str(o, "type") == "message" && o.GetProperty("content").EnumerateArray().Any(p => Str(p, "type") == "refusal")))
+                return new Turn([new("help", "OpenAI declined the request. Take over manually.")], Usage(root));
             var message = string.Join(" ", output.Where(o => Str(o, "type") == "message" && Str(o, "phase") != "commentary")
                 .SelectMany(o => o.GetProperty("content").EnumerateArray()).Select(c => Str(c, "text") ?? Str(c, "refusal")));
             if (string.IsNullOrWhiteSpace(message)) throw new InvalidDataException("Provider returned no supported action.");

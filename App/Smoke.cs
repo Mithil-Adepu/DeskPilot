@@ -22,8 +22,8 @@ internal static class Smoke
                 target.Activate();
                 await target.Dispatcher.InvokeAsync(() => target.UpdateLayout(), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 var native = new WindowInteropHelper(target).Handle;
-                for(int i=0;i<20 && Win.GetForegroundWindow()!=native;i++) await Task.Delay(50,timeout.Token);
-                if (Win.GetForegroundWindow()!=native) throw new InvalidOperationException("Fixture never gained foreground focus.");
+                for (int i = 0; i < 20 && Win.GetForegroundWindow() != native; i++) await Task.Delay(50, timeout.Token);
+                if (Win.GetForegroundWindow() != native) throw new InvalidOperationException("Fixture never gained foreground focus.");
                 var desktop = new Desktop(new(native, target.Title, (uint)Environment.ProcessId), true, (_, _) => Task.FromResult(new Decision(false)));
                 var state = await desktop.Inspect(timeout.Token);
                 if (state.Image is null || Convert.FromBase64String(state.Image).Length < 200) throw new InvalidOperationException("Missing image");
@@ -59,24 +59,25 @@ internal static class Smoke
                     throw new InvalidOperationException("Computer loop failed: " + result);
                 var first = new TextBox();
                 var city = new TextBox();
-                System.Windows.Automation.AutomationProperties.SetName(first,"First name");
-                System.Windows.Automation.AutomationProperties.SetName(city,"City");
-                target.Content=new StackPanel {Children={first,city}};
-                await Task.Delay(180,timeout.Token);
-                foreach(var auto in new[]{false,true})
-                for(int trial=0;trial<3;trial++)
-                {
-                    first.Clear(); city.Clear();
-                    await Task.Delay(100,timeout.Token);
-                    int reviews=0;
-                    var pair=new Desktop(new(native,target.Title,(uint)Environment.ProcessId),false,(group,_)=>{
-                        reviews++;
-                        return Task.FromResult(new Decision(group.Length==2));
-                    });
-                    var actual=await Agent.Run(new Job("First name = Mithil\nCity = Bangalore","",5,auto),pair,new LocalForm(),_=>{},timeout.Token);
-                    if(first.Text!="Mithil" || city.Text!="Bangalore" || !actual.Contains("Filled 2 fields locally") || reviews!=(auto?0:1))
-                        throw new InvalidOperationException("WPF pair trial failed.");
-                }
+                System.Windows.Automation.AutomationProperties.SetName(first, "First name");
+                System.Windows.Automation.AutomationProperties.SetName(city, "City");
+                target.Content = new StackPanel { Children = { first, city } };
+                await Task.Delay(180, timeout.Token);
+                foreach (var auto in new[] { false, true })
+                    for (int trial = 0; trial < 3; trial++)
+                    {
+                        first.Clear(); city.Clear();
+                        await Task.Delay(100, timeout.Token);
+                        int reviews = 0;
+                        var pair = new Desktop(new(native, target.Title, (uint)Environment.ProcessId), false, (group, _) =>
+                        {
+                            reviews++;
+                            return Task.FromResult(new Decision(group.Length == 2));
+                        });
+                        var actual = await Agent.Run(new Job("First name = Mithil\nCity = Bangalore", "", 5, auto), pair, new LocalForm(), _ => { }, timeout.Token);
+                        if (first.Text != "Mithil" || city.Text != "Bangalore" || !actual.Contains("Filled 2 fields locally") || reviews != (auto ? 0 : 1))
+                            throw new InvalidOperationException("WPF pair trial failed.");
+                    }
                 app.Shutdown(0);
             }
             catch (Exception ex)

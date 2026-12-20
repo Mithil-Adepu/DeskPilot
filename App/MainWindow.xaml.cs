@@ -22,22 +22,30 @@ public partial class MainWindow : Window
     nint handle;
     void TryRegister()
     {
-        if(handle==0 || hotkey)return;
-        hotkey=Win.RegisterHotKey(handle,10,3,0x77);
-        Shortcut.Text=hotkey?"Ctrl + Alt + F8 active":"Shortcut unavailable · use Stop";
-        Shortcut.ToolTip=hotkey?"Cancel remaining work":"Close other DeskPilot instances and reactivate this window to retry.";
+        if (handle == 0 || hotkey) return;
+        hotkey = Win.RegisterHotKey(handle, 10, 3, 0x77);
+        Shortcut.Text = hotkey ? "Ctrl + Alt + F8 active" : "Shortcut unavailable · use Stop";
+        Shortcut.ToolTip = hotkey ? "Cancel remaining work" : "Close other DeskPilot instances and reactivate this window to retry.";
     }
     Window? enlarged;
-    void OnZoom(object sender,RoutedEventArgs args)
+    void OnZoom(object sender, RoutedEventArgs args)
     {
-        if(ClickPreview.Source==null)return;
-        var image=new System.Windows.Controls.Image {Source=ClickPreview.Source,Stretch=Stretch.Uniform};
-        var popup=new Window { Owner=this,Title="Observation · Escape to return",Content=image,Background=Brushes.Black,
-            WindowStartupLocation=WindowStartupLocation.CenterOwner,Width=SystemParameters.WorkArea.Width*.88,Height=SystemParameters.WorkArea.Height*.85 };
-        popup.KeyDown+=(_,key)=>{if(key.Key==System.Windows.Input.Key.Escape)popup.Close();};
+        if (ClickPreview.Source == null) return;
+        var image = new System.Windows.Controls.Image { Source = ClickPreview.Source, Stretch = Stretch.Uniform };
+        var popup = new Window
+        {
+            Owner = this,
+            Title = "Observation · Escape to return",
+            Content = image,
+            Background = Brushes.Black,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Width = SystemParameters.WorkArea.Width * .88,
+            Height = SystemParameters.WorkArea.Height * .85
+        };
+        popup.KeyDown += (_, key) => { if (key.Key == System.Windows.Input.Key.Escape) popup.Close(); };
         enlarged?.Close();
-        enlarged=popup;
-        popup.Closed+=(_,_)=>enlarged=null;
+        enlarged = popup;
+        popup.Closed += (_, _) => enlarged = null;
         popup.Show();
     }
     readonly Dictionary<WindowRef, Task<Scope>> selections = new();
@@ -72,7 +80,7 @@ public partial class MainWindow : Window
         if (pauseGate == null)
         {
             pauseGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            Status.Text = pending==null?"Pause requested · finishes the current operation":"Paused · review suspended";
+            Status.Text = pending == null ? "Pause requested · finishes the current operation" : "Paused · review suspended";
             Pause.Content = "Resume"; ReviewButtons();
         }
         else
@@ -92,21 +100,21 @@ public partial class MainWindow : Window
     public MainWindow(bool smoke = false)
     {
         InitializeComponent();
-        Targets.SelectionChanged += (_,_) => { Auto.IsChecked=false; PinSelection(); };
-        Extra.SelectionChanged += (_,_) => PinSelection();
+        Targets.SelectionChanged += (_, _) => { Auto.IsChecked = false; PinSelection(); };
+        Extra.SelectionChanged += (_, _) => PinSelection();
         Width = Math.Min(Width, SystemParameters.WorkArea.Width); Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         Budget.ItemsSource = new[] { 1, 3, 5, 10, 20, 40 }; Budget.SelectedItem = 5;
         SourceInitialized += (_, _) =>
         {
             var h = new WindowInteropHelper(this).Handle;
             HwndSource.FromHwnd(h).AddHook(Hook);
-            handle=h;TryRegister();
+            handle = h; TryRegister();
             if (!hotkey) Status.Text = "Hotkey unavailable. Use the Stop button.";
         };
-        Activated+=(_,_)=>TryRegister();
+        Activated += (_, _) => TryRegister();
         Closing += (_, _) => { Cancel(); if (hotkey) Win.UnregisterHotKey(handle, 10); };
         Routines.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent,
-            new System.Windows.Controls.TextChangedEventHandler((_,_)=>SaveGoal.Content=tasks.ContainsKey(Routines.Text.Trim())?"Update task":"Save task"));
+            new System.Windows.Controls.TextChangedEventHandler((_, _) => SaveGoal.Content = tasks.ContainsKey(Routines.Text.Trim()) ? "Update task" : "Save task"));
         if (!smoke) Loaded += (_, _) => Refresh(this, new());
         try
         {
@@ -157,9 +165,9 @@ public partial class MainWindow : Window
     {
         var name = Routines.Text.Trim();
         if (name.Length == 0 || Goal.Text.Trim().Length == 0) { Report("Type a task name and a goal first."); return; }
-        var updated=tasks.ContainsKey(name); tasks[name] = Goal.Text; SaveGoal.Content="Update task";
+        var updated = tasks.ContainsKey(name); tasks[name] = Goal.Text; SaveGoal.Content = "Update task";
         Routines.ItemsSource = tasks.Keys.ToArray();
-        Routines.SelectedItem = name; Report(updated?"Task updated in memory.":"Task added in memory.");
+        Routines.SelectedItem = name; Report(updated ? "Task updated in memory." : "Task added in memory.");
         SaveSettings(sender, args);
     }
     void LoadRoutine(object sender, System.Windows.Controls.SelectionChangedEventArgs args)
@@ -184,7 +192,7 @@ public partial class MainWindow : Window
         ScreenTitle.Text = $"Active {view.ActiveId} · {view.Window}";
         Indicator.Text = $"{view.Controls.Length} controls" + (view.Truncated ? " · partial view" : "");
         Tree.Text = string.Join("\n", view.Controls.Select(c => $"{c.Id,3}   {c.Role,-12}  {c.Name} {(c.State is null ? "" : " · " + c.State)}"));
-        Zoom.Visibility=view.Image==null?Visibility.Collapsed:Visibility.Visible;
+        Zoom.Visibility = view.Image == null ? Visibility.Collapsed : Visibility.Visible;
         if (view.Image != null) PreviewPoint(view.Image, -1, -1);
         else { ClickPreview.Visibility = Visibility.Collapsed; Tree.Visibility = Visibility.Visible; }
     }
@@ -244,14 +252,14 @@ public partial class MainWindow : Window
         Approval.Visibility = Visibility.Visible; Activate();
         try
         {
-            var token=running.Token;
-            var selected=await selections[current].WaitAsync(token);
-            while(!pending.Task.IsCompleted)
+            var token = running.Token;
+            var selected = await selections[current].WaitAsync(token);
+            while (!pending.Task.IsCompleted)
             {
-                var tick=Task.Delay(850,token);
-                if(await Task.WhenAny(pending.Task,tick)==pending.Task)break;
+                var tick = Task.Delay(850, token);
+                if (await Task.WhenAny(pending.Task, tick) == pending.Task) break;
                 token.ThrowIfCancellationRequested();
-                selected.Check(await Task.Run(()=>Scope.Read(current),token));
+                selected.Check(await Task.Run(() => Scope.Read(current), token));
             }
             return await pending.Task;
         }
@@ -273,7 +281,7 @@ public partial class MainWindow : Window
         }
         using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
         running = cts; Pause.IsEnabled = !preview; Stop.IsEnabled = true; Editor.IsEnabled = TaskCard.IsEnabled = false; Log.Clear();
-        Status.Text = preview ? "Local inspection" : mode switch {0=>"Running · Gemini",1=>"Running · OpenAI",_=>"Running · offline"};
+        Status.Text = preview ? "Local inspection" : mode switch { 0 => "Running · Gemini", 1 => "Running · OpenAI", _ => "Running · offline" };
         Report($"{DateTime.Now:T} · {Status.Text}");
         using var registration = cts.Token.Register(() => pending?.TrySetCanceled());
         try
@@ -285,8 +293,9 @@ public partial class MainWindow : Window
             foreach (var w in approved)
             {
                 var selected = await selections[w].WaitAsync(cts.Token);
-                selected.Check(await Task.Run(()=>Scope.Read(w),cts.Token));
-                windows.Add((w.Title,new Desktop(w,Vision.IsChecked == true,(proposals,image)=>Confirm(w,proposals,image)).Bind(selected)));
+                selected.Check(await Task.Run(() => Scope.Read(w), cts.Token));
+                windows.Add((w.Title, new Desktop(w, Vision.IsChecked == true, (proposals, image) => Confirm(w, proposals, image))
+                { Metric = Timings.IsChecked == true ? line => Dispatcher.InvokeAsync(() => Report(line)) : null }.Bind(selected)));
             }
             var desktop = new Workspace(windows.ToArray(), Report, Render);
             if (preview)
@@ -310,13 +319,13 @@ public partial class MainWindow : Window
         catch (OperationCanceledException) { Report("Run stopped or timed out."); }
         catch (Unconfirmed ex)
         {
-            Auto.IsChecked=false;
+            Auto.IsChecked = false;
             Report(ex.Message);
         }
         catch (TargetChanged ex)
         {
-            Refresh(this,new()); Targets.SelectedIndex=-1; Extra.UnselectAll();
-            Tree.Clear(); ClickPreview.Source=null; ScreenTitle.Text="Selection expired"; Indicator.Text="";
+            Refresh(this, new()); Targets.SelectedIndex = -1; Extra.UnselectAll();
+            Tree.Clear(); ClickPreview.Source = null; ScreenTitle.Text = "Selection expired"; Indicator.Text = "";
             Report(ex.Message);
         }
         catch (System.Windows.Automation.ElementNotAvailableException) { Report("The selected control disappeared. Inspect the page again."); }

@@ -31,20 +31,25 @@ internal sealed record Scope(TargetIdentity Identity, AutomationElement Root, Wi
         var root = AutomationElement.FromHandle(hwnd);
         using var process = Process.GetProcessById((int)pid);
         if (process.ProcessName.ToLowerInvariant() is not ("chrome" or "brave" or "msedge" or "firefox" or "vivaldi" or "opera"))
-            return new(new(hwnd,pid,title,Runtime(root)), root, b);
+            return new(new(hwnd, pid, title, Runtime(root)), root, b);
         var doc = root.FindFirst(TreeScope.Descendants, new AndCondition(
             new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document),
             new PropertyCondition(AutomationElement.IsOffscreenProperty, false)));
         if (doc == null) throw new InvalidOperationException("Browser document unavailable. Wait for the page to load, then refresh and reselect.");
         var r = doc.Current.BoundingRectangle;
         if (r.IsEmpty) throw new InvalidOperationException("Browser page has no visible bounds.");
-        var surface = new Win.Box { Left = Math.Max(b.Left,(int)Math.Ceiling(r.Left)), Top = Math.Max(b.Top,(int)Math.Ceiling(r.Top)),
-            Right = Math.Min(b.Right,(int)Math.Floor(r.Right)), Bottom = Math.Min(b.Bottom,(int)Math.Floor(r.Bottom)) };
+        var surface = new Win.Box
+        {
+            Left = Math.Max(b.Left, (int)Math.Ceiling(r.Left)),
+            Top = Math.Max(b.Top, (int)Math.Ceiling(r.Top)),
+            Right = Math.Min(b.Right, (int)Math.Floor(r.Right)),
+            Bottom = Math.Min(b.Bottom, (int)Math.Floor(r.Bottom))
+        };
         if (surface.Bottom <= surface.Top || surface.Right <= surface.Left) throw new InvalidOperationException("Restore the browser page.");
         // The optional document address stays local. Never include it in provider payloads or logs.
         string address = doc.TryGetCurrentPattern(ValuePattern.Pattern, out var pattern) ? ((ValuePattern)pattern).Current.Value : "";
         var key = System.Text.Json.JsonSerializer.Serialize(new object[] { Runtime(doc), doc.Current.ProcessId, doc.Current.Name, address });
-        return new(new(hwnd,pid,title,key),doc,surface);
+        return new(new(hwnd, pid, title, key), doc, surface);
     }
     internal void Check(Scope current)
     {

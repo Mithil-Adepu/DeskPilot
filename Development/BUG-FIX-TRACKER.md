@@ -1,0 +1,11 @@
+# Release hold · 0.9.1-rc.1
+
+| Bug | Original finding and cause | Candidate change and files | Automated result | Physical Windows and risk |
+|---|---|---|---|---|
+| 001 P1 | 0/10 correct completion reports. Immediate ValuePattern equality failed. Provider lag unproven. | App/Desktop.cs, Core/Settlement.cs, Core/Agent.cs. One dispatch, bounded verification, attempt and field counts. | Checks/Reliability.cs passed synchronous, delayed, formatting, rejection, replacement, exception and cancellation simulations. | MANUAL VALIDATION PENDING. Slow providers or formatting may still yield CheckValue. |
+| 002 P1 | Selector retained a previous title. The HWND stayed valid on a different tab. | App/Scope.cs, App/Desktop.cs, MainWindow, Core/TargetIdentity.cs. Pin selection, monitor reviews, recheck before dispatch and crop browser observations. | Checks/Regression.cs passed synthetic same-title, document, title, PID and HWND changes. | MANUAL VALIDATION PENDING. UIA token reuse, multiple documents and races need adverse trials. |
+| 003 P2 | Replacement aborted safely. Generic UI exception handler blamed network. Actual exception unknown. | App/Desktop.cs, MainWindow, Core/Agent.cs. Classify pre-input staleness, separate post-input uncertainty. | Group replacement, same-name identity change and no replay passed in simulation. | MANUAL VALIDATION PENDING. Other COM failures may still give a local fallback. |
+| 004 P2 | Take(4) hid labels and merged reasons. Reproduced with archived Skip.cs. | Core/LocalForm.cs, Agent and scrollable Activity. Per-label status plus total, completed and unresolved counts. | Checks/Regression.cs and Hiring.cs passed ten-label and eight-label cases. | MANUAL VALIDATION PENDING. Absent and offscreen items can both appear missing. |
+| 005 P3 | Generic non-429 error blamed keys on server faults. Reproduced with archived Sim.cs. | Core/ProviderErrors.cs, Agent and OpenAiComputer. Status classes and structured reasons without raw bodies. | AUTOMATED TESTS PASSED. Both simulated adapters and archived Gemini 500 case. | Live responses untested. Ambiguous quota, model and permission statuses still need human review. |
+
+No physical browser fix is marked verified. Source paths without an extension refer to both XAML and code-behind for MainWindow.

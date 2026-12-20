@@ -61,153 +61,156 @@ public static class Agent
     {
         if (job.Budget is < 1 or > 40 || string.IsNullOrWhiteSpace(job.Goal)) throw new ArgumentException("Enter a goal and a budget of 1–40 requests.");
         var local = planner as LocalForm;
-        int attempts=0, verified=0;
-        var clock=System.Diagnostics.Stopwatch.StartNew();
+        int attempts = 0, verified = 0;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         try
         {
-        var history = new List<string>();
-        string last = "";
-        var recent = new Queue<string>();
-        int repeats = 0, total = 0, actions = 0, replans = 0;
-        bool Found(View state) => job.Expected.Length > 0 && state.Controls.Any(c =>
-            c.Role is "Text" or "StatusBar" or "Heading" && c.Name.Contains(job.Expected, StringComparison.OrdinalIgnoreCase));
-        string Evidence() => $"Observed “{job.Expected}” in visible text {(actions==0?"before input":"after input")} · external outcome unconfirmed · {actions} actions · {total} reported tokens";
-        View? previous = null;
-        void Remember(string entry) { history.Add(entry); if (history.Count > 10) history.RemoveAt(0); }
-        async Task Checkpoint()
-        {
-            token.ThrowIfCancellationRequested();
-            if (checkpoint != null) await checkpoint(token);
-            token.ThrowIfCancellationRequested();
-        }
-        for (int i = 1; i <= job.Budget; i++)
-        {
-            await Checkpoint();
-            report($"{(local==null?"Request":"Offline turn")} {i}/{job.Budget} · {actions} actions · {total} reported tokens");
-            var view = await desktop.Inspect(token);
-            if (Found(view)) return Evidence();
-            if (previous != null)
+            var history = new List<string>();
+            string last = "";
+            var recent = new Queue<string>();
+            int repeats = 0, total = 0, actions = 0, replans = 0;
+            bool Found(View state) => job.Expected.Length > 0 && state.Controls.Any(c =>
+                c.Role is "Text" or "StatusBar" or "Heading" && c.Name.Contains(job.Expected, StringComparison.OrdinalIgnoreCase));
+            string Evidence() => $"Observed “{job.Expected}” in visible text {(actions == 0 ? "before input" : "after input")} · external outcome unconfirmed · {actions} actions · {total} reported tokens";
+            View? previous = null;
+            void Remember(string entry) { history.Add(entry); if (history.Count > 10) history.RemoveAt(0); }
+            async Task Checkpoint()
             {
-                var change = previous.Window != view.Window ? "Window title changed" :
-                    previous.Controls.SequenceEqual(view.Controls) ? "No accessible control change detected; check before repeating" :
-                    $"Updated interface · {view.Controls.Except(previous.Controls).Count()} new or changed controls";
-                report(change); Remember(change);
+                token.ThrowIfCancellationRequested();
+                if (checkpoint != null) await checkpoint(token);
+                token.ThrowIfCancellationRequested();
             }
-            previous = view;
-            await Checkpoint();
-            var planning=clock.ElapsedMilliseconds;
-            var turn = await planner.Next(job, view, history, token);
-            report($"Planning {clock.ElapsedMilliseconds-planning} ms · {job.Budget-i} turns left · {total+turn.Tokens} reported tokens");
-            total += turn.Tokens;
-            await Checkpoint();
-            if (turn.Steps.Length is < 1 or > 12) throw new InvalidDataException("Empty or oversized action group.");
-            // Reject the whole group before applying anything if any action is malformed.
-            foreach (var step in turn.Steps)
-            {
-                if (turn.Steps.Length > 1 && step.Action is "done" or "help" or "switch") throw new InvalidDataException("Incompatible grouped steps.");
-                if(step.Action=="choose" && (local==null || turn.Steps.Length!=1))throw new InvalidDataException("Selections require individual local review.");
-                RequiresApproval(step, view, job.AutoFill);
-            }
-            var signature = JsonSerializer.Serialize(new { view.ActiveId, view.Window, steps = turn.Steps.Select(s => s with { Reason = "" }) });
-            signature += ":" + HashCode.Combine(view.Image, string.Join("|",view.Controls.Select(c=>c.GetHashCode())));
-            recent.Enqueue(signature);
-            if(recent.Count>5)recent.Dequeue();
-            if(recent.Count==5 && recent.ElementAt(0)==signature && recent.ElementAt(2)==signature && recent.ElementAt(1)==recent.ElementAt(3))
-                return "Stopped after repeated alternating actions without progress.";
-            repeats = signature == last ? repeats + 1 : 0;
-            last = signature;
-            if (repeats >= 2) return "Stopped after two repeated requests. Check the window.";
-            var planned=view; int approvedUntil = 0;
-            for (int j = 0; j < turn.Steps.Length; j++)
+            for (int i = 1; i <= job.Budget; i++)
             {
                 await Checkpoint();
-                var s = turn.Steps[j];
-                if (s.Action is "done" or "help")
+                report($"{(local == null ? "Request" : "Offline turn")} {i}/{job.Budget} · {actions} actions · {total} reported tokens");
+                var view = await desktop.Inspect(token);
+                if (Found(view)) return Evidence();
+                if (previous != null)
                 {
-                    report($"{actions} actions · {i} requests · {total} reported tokens");
-                    if (s.Action == "done" && job.Expected.Length > 0) return "Unverified · expected visible text was missing. " + s.Reason;
-                    return (s.Action == "help" ? "Your input needed · " : planner is LocalForm ? "Local result · " : "Model result · ") + s.Reason;
+                    var change = previous.Window != view.Window ? "Window title changed" :
+                        previous.Controls.SequenceEqual(view.Controls) ? "No accessible control change detected; check before repeating" :
+                        $"Updated interface · {view.Controls.Except(previous.Controls).Count()} new or changed controls";
+                    report(change); Remember(change);
                 }
-                if (s.Action == "observe") continue;
-                if (j > 0)
+                previous = view;
+                await Checkpoint();
+                var planning = clock.ElapsedMilliseconds;
+                var turn = await planner.Next(job, view, history, token);
+                report($"Planning {clock.ElapsedMilliseconds - planning} ms · {job.Budget - i} turns left · {total + turn.Tokens} reported tokens");
+                total += turn.Tokens;
+                await Checkpoint();
+                if (turn.Steps.Length is < 1 or > 12) throw new InvalidDataException("Empty or oversized action group.");
+                // Reject the whole group before applying anything if any action is malformed.
+                foreach (var step in turn.Steps)
                 {
-                    var fresh = await desktop.Inspect(token);
-                    if (Found(fresh)) return Evidence();
-                    if (view.Width != fresh.Width || view.Height != fresh.Height || view.ActiveId != fresh.ActiveId || view.Window != fresh.Window)
-                        return "Window changed during a group. Check the new view.";
-                    if (s.Action is "set" or "click" && planned.Controls.FirstOrDefault(c => c.Id == s.Id) is { } oldField &&
-                        !fresh.Controls.Any(c => c == oldField))
-                        return "Field changed while filling. Review the remaining entries.";
-                    view = fresh;
+                    if (turn.Steps.Length > 1 && step.Action is "done" or "help" or "switch") throw new InvalidDataException("Incompatible grouped steps.");
+                    if (step.Action == "choose" && (local == null || turn.Steps.Length != 1)) throw new InvalidDataException("Selections require individual local review.");
+                    RequiresApproval(step, view, job.AutoFill);
                 }
-                bool ask = RequiresApproval(s, view, job.AutoFill);
-                var target = view.Controls.FirstOrDefault(c => c.Id == s.Id);
-                report($"{j + 1}/{turn.Steps.Length} · {s.Action} · {s.Reason}");
-                if (ask && j >= approvedUntil)
+                var signature = JsonSerializer.Serialize(new { view.ActiveId, view.Window, steps = turn.Steps.Select(s => s with { Reason = "" }) });
+                signature += ":" + HashCode.Combine(view.Image, string.Join("|", view.Controls.Select(c => c.GetHashCode())));
+                recent.Enqueue(signature);
+                if (recent.Count > 5) recent.Dequeue();
+                if (recent.Count == 5 && recent.ElementAt(0) == signature && recent.ElementAt(2) == signature && recent.ElementAt(1) == recent.ElementAt(3))
+                    return "Stopped after repeated alternating actions without progress.";
+                repeats = signature == last ? repeats + 1 : 0;
+                last = signature;
+                if (repeats >= 2) return "Stopped after two repeated requests. Check the window.";
+                var planned = view; int approvedUntil = 0;
+                for (int j = 0; j < turn.Steps.Length; j++)
                 {
-                    var proposals = Proposal.Build(turn.Steps, j, view);
-                    var decision = await desktop.Review(proposals, token);
-                    if (!decision.Allow)
+                    await Checkpoint();
+                    var s = turn.Steps[j];
+                    if (s.Action is "done" or "help")
                     {
-                        var correction = decision.Correction.Trim();
-                        if (correction.Length == 0 || planner is LocalForm) return "Stopped before the proposed action.";
-                        if (correction.Length > 500 || job.Goal.Length + correction.Length > 6000)
-                            return "Correction limit reached. Start a new task.";
-                        job = job with { Goal = job.Goal + "\nUser correction · " + correction };
-                        Remember("User rejected the proposed action and remaining steps. Check the updated goal and view.");
-                        report("Skipped remaining actions. Replanning with your correction.");
-                        recent.Clear(); last = "";
+                        report($"{actions} actions · {i} requests · {total} reported tokens");
+                        if (s.Action == "done" && job.Expected.Length > 0) return "Unverified · expected visible text was missing. " + s.Reason;
+                        return (s.Action == "help" ? "Your input needed · " : planner is LocalForm ? "Local result · " : "Model result · ") + s.Reason;
+                    }
+                    if (s.Action == "observe") continue;
+                    if (j > 0)
+                    {
+                        var fresh = await desktop.Inspect(token);
+                        if (Found(fresh)) return Evidence();
+                        if (view.Width != fresh.Width || view.Height != fresh.Height || view.ActiveId != fresh.ActiveId || view.Window != fresh.Window)
+                            return "Window changed during a group. Check the new view.";
+                        if (s.Action is "set" or "click" && planned.Controls.FirstOrDefault(c => c.Id == s.Id) is { } oldField &&
+                            !fresh.Controls.Any(c => c == oldField))
+                        {
+                            local?.Record(s, FieldResult.SkippedForSafety);
+                            return "Field changed while filling. Review the remaining entries.";
+                        }
+                        view = fresh;
+                    }
+                    bool ask = RequiresApproval(s, view, job.AutoFill);
+                    var target = view.Controls.FirstOrDefault(c => c.Id == s.Id);
+                    report($"{j + 1}/{turn.Steps.Length} · {s.Action} · {s.Reason}");
+                    if (ask && j >= approvedUntil)
+                    {
+                        var proposals = Proposal.Build(turn.Steps, j, view);
+                        var decision = await desktop.Review(proposals, token);
+                        if (!decision.Allow)
+                        {
+                            var correction = decision.Correction.Trim();
+                            if (correction.Length == 0 || planner is LocalForm) return "Stopped before the proposed action.";
+                            if (correction.Length > 500 || job.Goal.Length + correction.Length > 6000)
+                                return "Correction limit reached. Start a new task.";
+                            job = job with { Goal = job.Goal + "\nUser correction · " + correction };
+                            Remember("User rejected the proposed action and remaining steps. Check the updated goal and view.");
+                            report("Skipped remaining actions. Replanning with your correction.");
+                            recent.Clear(); last = "";
+                            break;
+                        }
+                        approvedUntil = j + proposals.Length;
+                    }
+                    await Checkpoint();
+                    try
+                    {
+                        if (s.Action != "wait")
+                        {
+                            attempts++;
+                            var start = clock.ElapsedMilliseconds;
+                            report($"Attempt {attempts} · {s.Action} · {(ask ? "reviewed" : "automatic")}");
+                            await desktop.Execute(s, token);
+                            actions++;
+                            if (s.Action is "set" or "choose")
+                            {
+                                verified++;
+                                local?.Record(s, FieldResult.Verified);
+                            }
+                            report($"{(s.Action is "set" or "choose" ? "Verified field" : "Dispatched")} · {clock.ElapsedMilliseconds - start} ms");
+                        }
+                    }
+                    catch (Unconfirmed)
+                    {
+                        local?.Record(s, FieldResult.CheckValue);
+                        throw;
+                    }
+                    catch (StaleView ex) when (planner is Gemini && replans < 2)
+                    {
+                        replans++;
+                        report("Target changed before input. Inspecting again.");
+                        Remember("Action was not applied. Replan using the new state. " + ex.Message);
                         break;
                     }
-                    approvedUntil = j + proposals.Length;
-                }
-                await Checkpoint();
-                try
-                {
-                    if (s.Action != "wait")
+                    catch (StaleView)
                     {
-                        attempts++;
-                        var start=clock.ElapsedMilliseconds;
-                        report($"Attempt {attempts} · {s.Action} · {(ask?"reviewed":"automatic")}");
-                        await desktop.Execute(s, token);
-                        actions++;
-                        if(s.Action is "set" or "choose")
-                        {
-                            verified++;
-                            local?.Record(s,FieldResult.Verified);
-                        }
-                        report($"{(s.Action is "set" or "choose"?"Verified field":"Dispatched")} · {clock.ElapsedMilliseconds-start} ms");
+                        local?.Record(s, FieldResult.SkippedForSafety);
+                        throw;
                     }
+                    Remember($"{s.Action} {target?.Name} · {s.Reason}");
+                    await Task.Delay(s.Action == "wait" ? 1200 : 300, token);
                 }
-                catch(Unconfirmed)
-                {
-                    local?.Record(s,FieldResult.CheckValue);
-                    throw;
-                }
-                catch (StaleView ex) when (planner is Gemini && replans < 2)
-                {
-                    replans++;
-                    report("Target changed before input. Inspecting again.");
-                    Remember("Action was not applied. Replan using the new state. " + ex.Message);
-                    break;
-                }
-                catch(StaleView)
-                {
-                    local?.Record(s,FieldResult.SkippedForSafety);
-                    throw;
-                }
-                Remember($"{s.Action} {target?.Name} · {s.Reason}");
-                await Task.Delay(s.Action == "wait" ? 1200 : 300, token);
             }
-        }
-        await Checkpoint();
-        if (Found(await desktop.Inspect(token))) return Evidence();
-        return $"Request limit reached · {actions} actions · {total} reported tokens. Inspect the result.";
+            await Checkpoint();
+            if (Found(await desktop.Inspect(token))) return Evidence();
+            return $"Request limit reached · {actions} actions · {total} reported tokens. Inspect the result.";
         }
         finally
         {
             report($"{attempts} execution attempts · {verified} verified writes · {clock.ElapsedMilliseconds} ms total");
-            if(local!=null)report(local.Summary());
+            if (local != null) report(local.Summary());
         }
     }
 }
@@ -229,7 +232,7 @@ public sealed class Gemini(HttpClient http, string key, string model) : IPlanner
     Recheck the latest observation. Use done only when the result is visible. Give a concise result in Reason.
     """;
     public Task<Turn> Next(Job job, View view, List<string> history, CancellationToken token) =>
-        ProviderErrors.Request(()=>Send(job,view,history,token),token);
+        ProviderErrors.Request(() => Send(job, view, history, token), token);
     async Task<Turn> Send(Job job, View view, List<string> history, CancellationToken token)
     {
         if (!Regex.IsMatch(model, @"^gemini-[a-z0-9.-]+$") || string.IsNullOrWhiteSpace(key))
@@ -246,12 +249,12 @@ public sealed class Gemini(HttpClient http, string key, string model) : IPlanner
             generationConfig = new { temperature = 0.1, responseMimeType = "application/json", maxOutputTokens = 1200 }
         });
         using var response = await http.SendAsync(request, token);
-        await ProviderErrors.Check(response,"Gemini",token);
+        await ProviderErrors.Check(response, "Gemini", token);
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
-        if(!doc.RootElement.TryGetProperty("candidates",out var candidates) || candidates.GetArrayLength()==0)
+        if (!doc.RootElement.TryGetProperty("candidates", out var candidates) || candidates.GetArrayLength() == 0)
             throw new InvalidDataException("Gemini returned no candidates. Check for a blocked or empty response.");
-        if(candidates[0].TryGetProperty("finishReason",out var reason) && reason.GetString() is "SAFETY" or "BLOCKLIST" or "PROHIBITED_CONTENT" or "RECITATION")
-            return new Turn([new("help","Gemini declined the request. Take over manually.")]);
+        if (candidates[0].TryGetProperty("finishReason", out var reason) && reason.GetString() is "SAFETY" or "BLOCKLIST" or "PROHIBITED_CONTENT" or "RECITATION")
+            return new Turn([new("help", "Gemini declined the request. Take over manually.")]);
         var text = candidates[0].GetProperty("content").GetProperty("parts").EnumerateArray().Last().GetProperty("text").GetString();
         var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
         using var payloadDoc = JsonDocument.Parse(text!);

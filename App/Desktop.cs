@@ -41,7 +41,7 @@ internal static class Win
     internal static string Title(nint hwnd)
     {
         var text = new StringBuilder(300);
-        GetWindowText(hwnd,text,text.Capacity);
+        GetWindowText(hwnd, text, text.Capacity);
         return text.ToString();
     }
     internal static WindowRef[] Windows()
@@ -74,8 +74,8 @@ internal static class Win
             var scale = Math.Min(1, 1120.0 / Math.Max(w, h));
             var crop = new Int32Rect(box.Left - outer.Left, box.Top - outer.Top, box.Right - box.Left, box.Bottom - box.Top);
             var full = Imaging.CreateBitmapSourceFromHBitmap(bmp, 0, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
-            BitmapSource source = new CroppedBitmap(full,crop);
-            if(scale<1)source=new TransformedBitmap(source,new System.Windows.Media.ScaleTransform(scale,scale));
+            BitmapSource source = new CroppedBitmap(full, crop);
+            if (scale < 1) source = new TransformedBitmap(source, new System.Windows.Media.ScaleTransform(scale, scale));
             width = source.PixelWidth; height = source.PixelHeight;
             var encoder = new JpegBitmapEncoder { QualityLevel = 72 };
             encoder.Frames.Add(BitmapFrame.Create(source));
@@ -92,6 +92,7 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
     readonly Dictionary<int, (AutomationElement Element, Control Data)> elements = new();
     readonly nint hwnd = window.Handle;
     Win.Box bounds;
+    internal Action<string>? Metric { get; init; }
     Scope? binding;
     Win.Box surface;
     internal Desktop Bind(Scope selected) { binding = selected; return this; }
@@ -112,6 +113,7 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
     }
     public Task<View> Inspect(CancellationToken token) => Task.Run(() =>
     {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
         Check();
         elements.Clear();
         var active = Current();
@@ -120,10 +122,10 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
         var title = active.Identity.Title;
         if (!Win.GetWindowRect(hwnd, out bounds)) throw new InvalidOperationException("No window bounds.");
         var walker = TreeWalker.ControlViewWalker;
-        int visited = 0; bool clipped=false;
+        int visited = 0; bool clipped = false;
         void Walk(AutomationElement parent, int depth)
         {
-            if (depth > 30) { clipped=true; return; }
+            if (depth > 30) { clipped = true; return; }
             for (var item = walker.GetFirstChild(parent); item != null; item = walker.GetNextSibling(item))
             {
                 token.ThrowIfCancellationRequested();
@@ -138,17 +140,17 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
                     if (role == "CheckBox" && item.TryGetCurrentPattern(TogglePattern.Pattern, out var check)) state = ((TogglePattern)check).Current.ToggleState.ToString();
                     if (role is "ListItem" or "RadioButton" or "TabItem" && item.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var selected)) state = ((SelectionItemPattern)selected).Current.IsSelected ? "selected" : "not selected";
                     bool empty = false; string? observed = null;
-                    string[] options=Array.Empty<string>();
-                    if(role=="ComboBox" && item.TryGetCurrentPattern(SelectionPattern.Pattern,out var selection))
+                    string[] options = Array.Empty<string>();
+                    if (role == "ComboBox" && item.TryGetCurrentPattern(SelectionPattern.Pattern, out var selection))
                     {
-                        var selectedItems=((SelectionPattern)selection).Current.GetSelection();
-                        if(selectedItems.Length<=1 && !((SelectionPattern)selection).Current.CanSelectMultiple)
+                        var selectedItems = ((SelectionPattern)selection).Current.GetSelection();
+                        if (selectedItems.Length <= 1 && !((SelectionPattern)selection).Current.CanSelectMultiple)
                         {
-                            observed=selectedItems.FirstOrDefault()?.Current.Name??"";
-                            if(item.TryGetCurrentPattern(ValuePattern.Pattern,out var cv) && ((ValuePattern)cv).Current.Value is { Length: >0 } text)
-                                observed=text;
-                            state=observed.Length==0?"empty":"filled";
-                            if(state=="empty")options=Choices(item).Select(o=>o.Current.Name).ToArray();
+                            observed = selectedItems.FirstOrDefault()?.Current.Name ?? "";
+                            if (item.TryGetCurrentPattern(ValuePattern.Pattern, out var cv) && ((ValuePattern)cv).Current.Value is { Length: > 0 } text)
+                                observed = text;
+                            state = observed.Length == 0 ? "empty" : "filled";
+                            if (state == "empty") options = Choices(item).Select(o => o.Current.Name).ToArray();
                         }
                     }
                     if (role == "Edit" && item.TryGetCurrentPattern(ValuePattern.Pattern, out var raw))
@@ -157,14 +159,14 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
                         observed = val.Value; empty = info.IsEnabled && !val.IsReadOnly && observed.Length == 0;
                         state = val.IsReadOnly ? "read only" : empty ? "empty" : "filled";
                     }
-                    if (role=="Edit" && observed==null) state="unsupported";
+                    if (role == "Edit" && observed == null) state = "unsupported";
                     if (!info.IsEnabled) state = "disabled";
-                    if (name.Length > 130 && role=="Edit") clipped=true;
+                    if (name.Length > 130 && role == "Edit") clipped = true;
                     if (name.Length > 0 || role == "Edit")
                     {
                         int id = elements.Count + 1;
                         elements[id] = (item, new(id, role, name[..Math.Min(130, name.Length)], empty, state)
-                        { Identity = Scope.Field(item), LocalValue = observed, Options=options });
+                        { Identity = Scope.Field(item), LocalValue = observed, Options = options });
                     }
                 }
                 Walk(item, depth + 1);
@@ -173,16 +175,19 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
         Walk(root, 0);
         token.ThrowIfCancellationRequested();
         int width = 0, height = 0;
+        Metric?.Invoke($"Inspection {watch.ElapsedMilliseconds} ms");
+        watch.Restart();
         image = vision ? Win.Snapshot(hwnd, surface, out width, out height) : null;
+        if (vision) Metric?.Invoke($"Capture and encode {watch.ElapsedMilliseconds} ms");
         Current(true);
         return new View(title, elements.Values.Select(e => e.Data).ToArray(), image, Width: width, Height: height, Truncated: clipped || visited >= 550 || elements.Count >= 110);
     }, token);
 
     public async Task<Decision> Review(Proposal[] proposals, CancellationToken token)
     {
-        await Task.Run(() => Current(true),token);
+        await Task.Run(() => Current(true), token);
         token.ThrowIfCancellationRequested();
-        return await review(proposals,image);
+        return await review(proposals, image);
     }
     void Guard(CancellationToken token)
     {
@@ -193,92 +198,109 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
     }
 
     static AutomationElement[] Choices(AutomationElement item) =>
-        item.FindAll(TreeScope.Children,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ListItem))
+        item.FindAll(TreeScope.Children, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem))
             .Cast<AutomationElement>().Take(100).ToArray();
     public async Task Execute(Step s, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         Check();
+        var activation = System.Diagnostics.Stopwatch.StartNew();
         Win.SetForegroundWindow(hwnd);
-        for (int i = 0; i < 20 && Win.GetForegroundWindow() != hwnd; i++) await Task.Delay(25,token);
+        for (int i = 0; i < 20 && Win.GetForegroundWindow() != hwnd; i++) await Task.Delay(25, token);
+        Metric?.Invoke($"Activation {activation.ElapsedMilliseconds} ms");
         await Task.Run(async () =>
         {
             Guard(token);
-            if (s.Action is "key" or "type") { Input.Keyboard(hwnd,s,token); return; }
+            if (s.Action is "key" or "type") { Input.Keyboard(hwnd, s, token); return; }
             if (s.Action is "point" or "scroll" or "right" or "move" or "double" or "drag")
             {
-                Input.Mouse(hwnd,surface,s,image,token);
+                Input.Mouse(hwnd, surface, s, image, token);
                 return;
             }
-            var (item,data) = elements[s.Id];
+            var (item, data) = elements[s.Id];
             StaleView Changed(string reason) => new($"The {data.Name} control {reason}. No input sent. Inspect again.");
             try
             {
                 if (item.Current.IsPassword || item.Current.IsOffscreen || Scope.Field(item) != data.Identity)
                     throw Changed("changed");
                 if (!item.Current.IsEnabled) throw Changed("is disabled");
-                if(s.Action=="choose")
+                if (s.Action == "choose")
                 {
                     Guard(token);
                     Action send;
                     Func<bool> matches;
-                    if(data.Role=="CheckBox" && item.TryGetCurrentPattern(TogglePattern.Pattern,out var toggle))
+                    if (data.Role == "CheckBox" && item.TryGetCurrentPattern(TogglePattern.Pattern, out var toggle))
                     {
-                        var check=(TogglePattern)toggle;
-                        if(check.Current.ToggleState!=ToggleState.Off)throw Changed("changed state");
-                        send=check.Toggle;
-                        matches=()=>check.Current.ToggleState==ToggleState.On;
+                        var check = (TogglePattern)toggle;
+                        if (check.Current.ToggleState != ToggleState.Off) throw Changed("changed state");
+                        send = check.Toggle;
+                        matches = () => check.Current.ToggleState == ToggleState.On;
                     }
-                    else if(data.Role=="RadioButton" && item.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var radio))
+                    else if (data.Role == "RadioButton" && item.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var radio))
                     {
-                        var option=(SelectionItemPattern)radio;
-                        if(option.Current.IsSelected)throw Changed("is already selected");
-                        send=option.Select;
-                        matches=()=>option.Current.IsSelected;
+                        var option = (SelectionItemPattern)radio;
+                        if (option.Current.IsSelected) throw Changed("is already selected");
+                        send = option.Select;
+                        matches = () => option.Current.IsSelected;
                     }
-                    else if(data.Role=="ComboBox" && item.TryGetCurrentPattern(SelectionPattern.Pattern,out var combo))
+                    else if (data.Role == "ComboBox" && item.TryGetCurrentPattern(SelectionPattern.Pattern, out var combo))
                     {
-                        var list=(SelectionPattern)combo;
-                        var options=Choices(item).Where(o=>o.Current.Name==s.Text).ToArray();
-                        if(options.Length!=1 || !options[0].Current.IsEnabled || list.Current.CanSelectMultiple ||
-                            list.Current.GetSelection().Any(o=>o.Current.Name.Length!=0) ||
-                            item.TryGetCurrentPattern(ValuePattern.Pattern,out var val) && ((ValuePattern)val).Current.Value.Length>0 ||
-                            !options[0].TryGetCurrentPattern(SelectionItemPattern.Pattern,out var selection))
+                        var list = (SelectionPattern)combo;
+                        var options = Choices(item).Where(o => o.Current.Name == s.Text).ToArray();
+                        if (options.Length != 1 || !options[0].Current.IsEnabled || list.Current.CanSelectMultiple ||
+                            list.Current.GetSelection().Any(o => o.Current.Name.Length != 0) ||
+                            item.TryGetCurrentPattern(ValuePattern.Pattern, out var val) && ((ValuePattern)val).Current.Value.Length > 0 ||
+                            !options[0].TryGetCurrentPattern(SelectionItemPattern.Pattern, out var selection))
                             throw Changed("no longer offers a unique empty choice");
-                        send=((SelectionItemPattern)selection).Select;
-                        matches=()=>list.Current.GetSelection() is [var entry] && entry.Current.Name==s.Text;
+                        send = ((SelectionItemPattern)selection).Select;
+                        matches = () => list.Current.GetSelection() is [var entry] && entry.Current.Name == s.Text;
                     }
                     else throw Changed("needs manual selection");
                     Guard(token);
-                    await Settlement.Verify(send,()=>{
+                    await Settlement.Verify(send, () =>
+                    {
                         Guard(token);
-                        if(Scope.Field(item)!=data.Identity)return Readback.Replaced;
-                        return matches()?Readback.Verified:Readback.Different;
-                    },token);
+                        if (Scope.Field(item) != data.Identity) return Readback.Replaced;
+                        return matches() ? Readback.Verified : Readback.Different;
+                    }, token);
                     return;
                 }
                 if (s.Action == "set")
                 {
-                    if (!item.TryGetCurrentPattern(ValuePattern.Pattern,out var pattern)) throw Changed("does not support direct editing");
+                    if (!item.TryGetCurrentPattern(ValuePattern.Pattern, out var pattern)) throw Changed("does not support direct editing");
                     var vp = (ValuePattern)pattern;
                     if (vp.Current.IsReadOnly) throw Changed("is read only");
                     Guard(token);
                     if (vp.Current.Value != data.LocalValue) throw Changed("has a new value");
+                    string aid = item.Current.AutomationId;
+                    var watch = System.Diagnostics.Stopwatch.StartNew();
+                    int reads = 0;
                     await Settlement.Verify(() => vp.SetValue(s.Text), () =>
                     {
                         Guard(token);
-                        if (item.Current.IsPassword || Scope.Field(item) != data.Identity) return Readback.Replaced;
-                        var value = ((ValuePattern)item.GetCurrentPattern(ValuePattern.Pattern)).Current.Value;
-                        return value == s.Text ? Readback.Verified : string.IsNullOrEmpty(value) ? Readback.Empty : Readback.Different;
-                    },token);
+                        // Refresh the COM reference on a delayed observation only. Never mutate the replacement.
+                        var candidate = item;
+                        if (reads++ > 0 && !string.IsNullOrEmpty(aid))
+                        {
+                            var matches = Current(true).Root.FindAll(TreeScope.Descendants,
+                                new PropertyCondition(AutomationElement.AutomationIdProperty, aid));
+                            if (matches.Count != 1) return Readback.Replaced;
+                            candidate = matches[0];
+                        }
+                        if (candidate.Current.IsPassword || Scope.Field(candidate) != data.Identity) return Readback.Replaced;
+                        var value = ((ValuePattern)candidate.GetCurrentPattern(ValuePattern.Pattern)).Current.Value;
+                        var evidence = value == s.Text ? Readback.Verified : string.IsNullOrEmpty(value) ? Readback.Empty : Readback.Different;
+                        Metric?.Invoke($"Read {reads} at {watch.ElapsedMilliseconds} ms · {evidence}");
+                        return evidence;
+                    }, token);
                     return;
                 }
                 var point = item.GetClickablePoint();
                 Guard(token);
-                Input.Mouse(hwnd,surface,s,image,token,point);
+                Input.Mouse(hwnd, surface, s, image, token, point);
             }
             catch (ElementNotAvailableException) { throw Changed("was replaced"); }
             catch (COMException) { throw Changed("is unavailable"); }
-        },token);
+        }, token);
     }
 }
