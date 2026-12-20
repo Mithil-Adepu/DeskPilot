@@ -65,6 +65,7 @@ public static class Agent
         if (job.Budget is < 1 or > 40 || string.IsNullOrWhiteSpace(job.Goal)) throw new ArgumentException("Enter a goal and a budget of 1–40 requests.");
         metrics??=new(); metrics.Observed=false;
         var local = planner as LocalForm;
+        bool offline=planner is LocalForm or LocalCommand;
         int attempts = 0, verified = 0;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         try
@@ -95,7 +96,7 @@ public static class Agent
             for (int i = 1; i <= job.Budget; i++)
             {
                 await Checkpoint();
-                report($"{(local == null ? "Request" : "Offline turn")} {i}/{job.Budget} · {actions} actions · {total} reported tokens");
+                report($"{(offline ? "Offline turn" : "Request")} {i}/{job.Budget} · {actions} actions · {total} reported tokens");
                 var view = await desktop.Inspect(token);
                 if(view.Epoch>0)job=job with{AutoFill=false};
                 if (Found(view)) return Evidence();
@@ -145,7 +146,7 @@ public static class Agent
                             if (Found(await desktop.Inspect(token))) return Evidence();
                         }
                         if (s.Action == "done" && job.Expected.Length > 0) return "Unverified · expected visible text was missing. " + s.Reason;
-                        return (s.Action == "help" ? "Your input needed · " : planner is LocalForm ? "Local result · " : "Model result · ") + s.Reason;
+                        return (s.Action == "help" ? "Your input needed · " : offline ? "Local result · " : "Model result · ") + s.Reason;
                     }
                     if (s.Action == "observe") continue;
                     if (j > 0)
@@ -176,18 +177,18 @@ public static class Agent
                         metrics.Reviews++;
                         Decision decision;
                         try{decision=await desktop.Review(proposals,token);}
-                        catch(StaleView) when(local==null && replans<2)
+                        catch(StaleView) when(!offline && replans<2)
                         {
                             replans++;Interrupt("Layout changed before review.");break;
                         }
-                        if(decision.Rescan && local==null)
+                        if(decision.Rescan && !offline)
                         {
                             Interrupt("User requested a fresh inspection. No pending input sent.");break;
                         }
                         if (!decision.Allow)
                         {
                             var correction = decision.Correction.Trim();
-                            if (correction.Length == 0 || planner is LocalForm) return "Stopped before the proposed action.";
+                            if (correction.Length == 0 || offline) return "Stopped before the proposed action.";
                             if (correction.Length > 500 || job.Goal.Length + correction.Length > 6000)
                                 return "Correction limit reached. Start a new task.";
                             job = job with { Goal = job.Goal + "\nUser correction · " + correction };
@@ -223,7 +224,7 @@ public static class Agent
                         local?.Record(s, FieldResult.CheckValue);
                         throw;
                     }
-                    catch (StaleView ex) when (local==null && replans < 2)
+                    catch (StaleView ex) when (!offline && replans < 2)
                     {
                         replans++;
                         if(planner is OpenAiComputer ai)ai.Interrupted=true;

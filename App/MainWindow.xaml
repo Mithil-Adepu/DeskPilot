@@ -75,7 +75,8 @@
      <ComboBox Name="Provider" AutomationProperties.Name="Provider">
       <ComboBoxItem>Gemini · accessibility + vision</ComboBoxItem>
       <ComboBoxItem>OpenAI · computer tool</ComboBoxItem>
-      <ComboBoxItem>Offline · exact field names</ComboBoxItem>
+      <ComboBoxItem>Offline · local commands and forms</ComboBoxItem>
+      <ComboBoxItem>Auto · local first, then Gemini</ComboBoxItem>
      </ComboBox>
      <TextBlock Name="Privacy" Style="{StaticResource note}"/>
      <DockPanel><ComboBox Name="Budget" AutomationProperties.Name="Maximum model requests" Width="65" DockPanel.Dock="Right"/><TextBlock VerticalAlignment="Center">Request limit</TextBlock></DockPanel>

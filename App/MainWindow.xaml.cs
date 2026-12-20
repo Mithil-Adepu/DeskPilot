@@ -73,7 +73,7 @@ public partial class MainWindow : Window
     void UpdateProvider()
     {
         int mode = Provider.SelectedIndex;
-        GeminiConfig.Visibility = mode == 0 ? Visibility.Visible : Visibility.Collapsed;
+        GeminiConfig.Visibility = mode is 0 or 3 ? Visibility.Visible : Visibility.Collapsed;
         OpenConfig.Visibility = mode == 1 ? Visibility.Visible : Visibility.Collapsed;
         MoreWindows.Visibility = mode != 2 ? Visibility.Visible : Visibility.Collapsed;
         Extra.UnselectAll();
@@ -82,11 +82,12 @@ public partial class MainWindow : Window
         ShareNotes.IsEnabled = mode != 2; ShareNotes.IsChecked = false;
         Include.IsEnabled = mode != 2; Include.IsChecked = false;
         Vision.IsEnabled = mode != 2; Vision.IsChecked = false;
-        Settings.IsExpanded = mode switch { 0 => Secret.Password.Length == 0, 1 => OpenSecret.Password.Length == 0, _ => false };
+        Settings.IsExpanded = mode switch { 0 or 3 => Secret.Password.Length == 0, 1 => OpenSecret.Password.Length == 0, _ => false };
         Privacy.Text = mode switch
         {
             1 => "Paid API · requires window images. OpenAI receives the task, selected titles and screenshots, and stores response state. Use a clean window.",
-            2 => "Offline · one label = value per line. Use Yes for a checkbox or radio. Choices always need review.",
+            2 => "Offline · read visible text, find text X, click NAME, scroll up/down, next tab, previous tab or one label = value per line.",
+            3 => "Exact commands and field mappings stay local. Other tasks and sequences ask before sending to Gemini.",
             _ => "Gemini receives your task, selected titles, visible labels and recent actions. Images are optional. Keep sensitive data out of view."
         };
     }
@@ -154,7 +155,7 @@ public partial class MainWindow : Window
     void OpenFiles(object sender, RoutedEventArgs args)
     {
         int mode = Provider.SelectedIndex;
-        var dialog = new FileWindow(mode switch { 0 => "Gemini", 1 => "OpenAI", _ => null },
+        var dialog = new FileWindow(mode switch { 0 or 3 => "Gemini", 1 => "OpenAI", _ => null },
             (goal, files, token) => FilePlanner.Propose(Http, mode == 1,
                 (mode == 1 ? OpenSecret.Password : Secret.Password).Trim(), (mode == 1 ? OpenModel.Text : Model.Text).Trim(),
                 goal, files, token), lastResult)
@@ -296,8 +297,8 @@ public partial class MainWindow : Window
             $"{i + 1}. {p.Step.Action} · {p.Target?.Name} {p.Step.Text}" +
             (p.Step.X >= 0 ? $" ({p.Step.X}, {p.Step.Y})" : "") + " · " + p.Step.Reason));
         Details.ScrollToHome();
-        Rescan.Visibility=Provider.SelectedIndex==2?Visibility.Collapsed:Visibility.Visible;
-        Steer.Visibility = Provider.SelectedIndex == 2 ? Visibility.Collapsed : Visibility.Visible;
+        Rescan.Visibility=localRun?Visibility.Collapsed:Visibility.Visible;
+        Steer.Visibility = localRun ? Visibility.Collapsed : Visibility.Visible;
         Correction.Clear();
         ReviewButtons();
         if (s.X >= 0 && image != null) PreviewPoint(image, s.X, s.Y, s.Path);
@@ -317,7 +318,7 @@ public partial class MainWindow : Window
         }
         finally { enlarged?.Close(); Approval.Visibility = Visibility.Collapsed; Details.Clear(); Correction.Clear(); pending = null; }
     }
-    bool navigationUsed;
+    bool navigationUsed, localRun;
     void Preview(object sender, RoutedEventArgs args) => Start(true);
     void Run(object sender, RoutedEventArgs args) => Start(false);
     async void Start(bool preview)
@@ -326,6 +327,10 @@ public partial class MainWindow : Window
         Log.Clear(); lastResult = "";
         if (Targets.SelectedItem is not WindowRef target) { Report("Choose an open, non-minimized window."); return; }
         int mode = Provider.SelectedIndex;
+        var route=Routing.Choose(mode,Goal.Text,Stages.IsChecked==true);
+        localRun=route is Route.Forms or Route.Command;
+        if(mode==3 && !preview && !localRun && MessageBox.Show(this,"This task needs Gemini. Share your task, selected window titles, visible controls and enabled images or context? API charges may apply.","Confirm cloud routing",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        if(mode==3)mode=localRun?2:0;
         if (!preview && mode != 2 && string.IsNullOrWhiteSpace(mode == 0 ? Secret.Password : OpenSecret.Password)) { Settings.IsExpanded = true; Report("Enter the selected provider’s key first."); return; }
         if (!preview && mode == 1)
         {
@@ -384,10 +389,11 @@ public partial class MainWindow : Window
                     context += "\nRelevant user preferences (background only)\n" + Recall.Text;
                 ShareNotes.IsChecked = false;
                 var job = new Job(Goal.Text, context, (int)Budget.SelectedItem, Auto.IsChecked == true, Expected.Text.Trim());
-                IPlanner Create() => mode switch
+                IPlanner Create() => route switch
                 {
-                    0 => new Gemini(Http, Secret.Password.Trim(), Model.Text.Trim()),
-                    1 => new OpenAiComputer(Http, OpenSecret.Password.Trim(), OpenModel.Text.Trim()),
+                    Route.Command=>new LocalCommand(),
+                    Route.Gemini => new Gemini(Http, Secret.Password.Trim(), Model.Text.Trim()),
+                    Route.OpenAI => new OpenAiComputer(Http, OpenSecret.Password.Trim(), OpenModel.Text.Trim()),
                     _ => new LocalForm()
                 };
                 var metrics=new RunMetrics();
@@ -404,7 +410,7 @@ public partial class MainWindow : Window
                 }
                 finally {Report($"{metrics.Turns} turns · {metrics.Reviews} reviews · {metrics.Actions} actions · {metrics.Verified} verified edits · {metrics.Tokens} tokens");}
                 Report(result);
-                const string prefix = "Model result · ";
+                string prefix = route==Route.Command?"Local result · ":"Model result · ";
                 lastResult = result.StartsWith(prefix, StringComparison.Ordinal) ? result[prefix.Length..] : "";
             }
         }
@@ -426,7 +432,7 @@ public partial class MainWindow : Window
             if(navigationUsed){
                 navigationUsed=false;
                 Targets.Visibility=Visibility.Visible;
-                MoreWindows.Visibility=mode==2?Visibility.Collapsed:Visibility.Visible;
+                MoreWindows.Visibility=Provider.SelectedIndex==2?Visibility.Collapsed:Visibility.Visible;
                 Refresh(this,new());Targets.SelectedIndex=-1;Extra.UnselectAll();
             }
             running = null; pauseGate = null; Pause.IsEnabled = false; Pause.Content = "Pause"; ReviewButtons(); Stop.IsEnabled = false; Editor.IsEnabled = TaskCard.IsEnabled = true; Status.Text = "Idle · review the result"; }

@@ -1,4 +1,5 @@
 using DeskPilot;
+await RouteChecks.Run();
 await RecoveryChecks.Run();
 await WorkflowChecks.Run();
 await Navigation.Run();
