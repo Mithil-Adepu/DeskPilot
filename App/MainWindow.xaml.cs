@@ -67,7 +67,8 @@ public partial class MainWindow : Window
     {
         var enabled=Stages.IsChecked==true;
         Expected.Visibility=ExpectedLabel.Visibility=enabled?Visibility.Collapsed:Visibility.Visible;
-        StageHelp.Visibility=StageExample.Visibility=enabled?Visibility.Visible:Visibility.Collapsed;
+        if(!enabled)SaveProgress.IsChecked=false;
+        ProgressOptions.Visibility=StageHelp.Visibility=StageExample.Visibility=enabled?Visibility.Visible:Visibility.Collapsed;
         Auto.IsChecked=false; Auto.IsEnabled=!enabled && Provider.SelectedIndex!=1;
     }
     void UpdateProvider()
@@ -119,6 +120,7 @@ public partial class MainWindow : Window
         Targets.SelectionChanged += (_, _) => { Auto.IsChecked = false; PinSelection(); };
         Extra.SelectionChanged += (_, _) => PinSelection();
         Width = Math.Min(Width, SystemParameters.WorkArea.Width); Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+        Minutes.ItemsSource=new[]{10,30,60};Minutes.SelectedItem=10;
         Budget.ItemsSource = new[] { 1, 3, 5, 10, 20, 40 }; Budget.SelectedItem = 5;
         SourceInitialized += (_, _) =>
         {
@@ -230,10 +232,43 @@ public partial class MainWindow : Window
         Routines.ItemsSource = tasks.Keys.ToArray(); Routines.Text = "";
         SaveSettings(sender, args);
     }
+    static readonly string ProgressFile=Path.Combine(Path.GetDirectoryName(FileName)!,"workflow-v1.dat");
+    static void SaveRemaining(string text)
+    {
+        var tmp=ProgressFile+".tmp";
+        if(text.Length==0){File.Delete(tmp);File.Delete(ProgressFile);return;}
+        Directory.CreateDirectory(Path.GetDirectoryName(ProgressFile)!);
+        var bytes=ProtectedData.Protect(System.Text.Encoding.UTF8.GetBytes(text),null,DataProtectionScope.CurrentUser);
+        File.WriteAllBytes(tmp,bytes);
+        File.Move(tmp,ProgressFile,true);
+    }
+    void RestoreProgress(object sender,RoutedEventArgs args)
+    {
+        if(Provider.SelectedIndex==2){Report("Choose a cloud provider or Auto for sequences first.");return;}
+        try
+        {
+            var text=System.Text.Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(ProgressFile),null,DataProtectionScope.CurrentUser));
+            Workflow.Parse(text);
+            if(text.Length>Goal.MaxLength)throw new InvalidDataException();
+            if(MessageBox.Show(this,"Replace the current task with unfinished stages? Check for partial actions before running again. Corrections are not saved.","Load checkpoint",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+            Stages.IsChecked=true;Goal.Text=text;Expected.Clear();SaveProgress.IsChecked=true;
+            Include.IsChecked=ShareNotes.IsChecked=Vision.IsChecked=Auto.IsChecked=false;
+            Refresh(this,new());Targets.SelectedIndex=-1;Extra.UnselectAll();
+            Report("Review the first unfinished stage, select windows again and inspect before running.");
+        }
+        catch(FileNotFoundException){Report("No saved stages.");}
+        catch{Report("No readable checkpoint for this Windows user.");}
+    }
+    void DiscardProgress(object sender,RoutedEventArgs args)
+    {
+        if(MessageBox.Show(this,"Delete saved stages?","Discard checkpoint",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+        try{SaveRemaining("");SaveProgress.IsChecked=false;Report("Checkpoint cleared.");}
+        catch{Report("Could not remove checkpoint.");}
+    }
     void Forget(object sender, RoutedEventArgs args)
     {
-        if (MessageBox.Show("Erase tasks, context and key?", "DeskPilot", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-        try { File.Delete(FileName); File.Delete(FileName + ".tmp"); } catch { Report("Could not remove saved data."); return; }
+        if (MessageBox.Show("Erase checkpoints, tasks, context, notes and keys?", "DeskPilot", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+        try { SaveRemaining(""); File.Delete(FileName); File.Delete(FileName + ".tmp"); } catch { Report("Could not remove saved data."); return; }
         enlarged?.Close(); OpenSecret.Clear(); Secret.Clear(); Tree.Clear(); ClickPreview.Source = null; lastResult = ""; Notes.Clear(); Facts.Clear(); tasks.Clear(); Routines.ItemsSource = null; Routines.Text = ""; Goal.Clear(); Expected.Clear(); Log.Clear(); ScreenTitle.Text = "Observation"; Indicator.Text = "";
     }
     void Render(View view)
@@ -337,7 +372,7 @@ public partial class MainWindow : Window
             if (Vision.IsChecked != true) { Report("Check Send window images to use OpenAI."); return; }
             if (MessageBox.Show(this, "This run sends screenshots to the paid OpenAI API and uses server-side response history. Continue?", "OpenAI computer use", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         }
-        using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(!preview && Stages.IsChecked==true?(int)Minutes.SelectedItem:10));
         running = cts; Pause.IsEnabled = !preview; Stop.IsEnabled = true; Editor.IsEnabled = TaskCard.IsEnabled = false; Log.Clear();
         Status.Text = preview ? "Local inspection" : mode switch { 0 => "Running · Gemini", 1 => "Running · OpenAI", _ => "Running · offline" };
         Report($"{DateTime.Now:T} · {Status.Text}");
@@ -403,7 +438,16 @@ public partial class MainWindow : Window
                     if(Stages.IsChecked==true)
                     {
                         var sequence=Workflow.Parse(job.Goal);
-                        var outcome=await Workflow.Run(sequence,job,desktop,Create,metrics,Report,cts.Token,Checkpoint);
+                        var save=SaveProgress.IsChecked==true;
+                        if(save && File.Exists(ProgressFile) && MessageBox.Show(this,"Replace the previous checkpoint with this sequence?","Save progress",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+                        void Record(int count)
+                        {
+                            if(!save)return;
+                            try{SaveRemaining(Workflow.Remaining(sequence,count));}
+                            catch{throw new InvalidDataException("Checkpoint update failed. Check for repeated steps before resuming.");}
+                        }
+                        Record(0);
+                        var outcome=await Workflow.Run(sequence,job,desktop,Create,metrics,Report,cts.Token,Checkpoint,Record);
                         result=$"{outcome.Completed}/{outcome.Count} stages checked · {outcome.Message}";
                     }
                     else result=await Agent.Run(job,desktop,Create(),Report,cts.Token,Checkpoint,metrics);

@@ -11,6 +11,11 @@ public sealed class RunMetrics
 public sealed record WorkflowResult(int Completed,int Count,string Message);
 public static class Workflow
 {
+    public static string Remaining(Stage[] stages,int completed)
+    {
+        if(completed<0 || completed>stages.Length)throw new ArgumentOutOfRangeException(nameof(completed));
+        return string.Join("\n", stages.Skip(completed).Select(s=>$"{s.Goal}=>{s.Expected}"));
+    }
     public static Stage[] Parse(string input)
     {
         var stages=input.Split('\n',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Select(line=>{

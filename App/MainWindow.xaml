@@ -97,6 +97,12 @@
       </StackPanel>
      </Expander>
      <CheckBox Name="Stages" Checked="StageMode" Unchecked="StageMode">Run a sequence of tasks</CheckBox>
+     <StackPanel Name="ProgressOptions" Visibility="Collapsed">
+      <CheckBox Name="SaveProgress">Save unfinished stages on this PC</CheckBox>
+      <TextBlock Style="{StaticResource note}">Encrypted task text only. Review partial actions before restarting.</TextBlock>
+      <DockPanel><ComboBox Name="Minutes" Width="68" DockPanel.Dock="Right" AutomationProperties.Name="Sequence timeout in minutes"/><TextBlock VerticalAlignment="Center">Time limit (minutes)</TextBlock></DockPanel>
+     </StackPanel>
+     <WrapPanel><Button Click="RestoreProgress">Load remaining</Button><Button Margin="4,0,0,0" Click="DiscardProgress">Discard</Button></WrapPanel>
      <TextBlock Name="StageHelp" Visibility="Collapsed" Style="{StaticResource note}">One line per stage. Use task =&gt; visible text. Example</TextBlock>
      <TextBlock Name="StageExample" Visibility="Collapsed">Open History =&gt; Recent changes</TextBlock>
      <TextBlock Name="ExpectedLabel" Style="{StaticResource label}">Stop when this text appears</TextBlock>
