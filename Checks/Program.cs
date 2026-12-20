@@ -1,4 +1,7 @@
 using DeskPilot;
+var timings = TrialReport.Summarize([new("A", true, 1, "Blocked", 32, 0), new("A", false, 1, "Pass", 222, 1), new("A", false, 2, "Pass", 111, 1), new("A", false, 3, "Failed", 5, 0)]);
+if (!timings.Contains("1 blocked · p50 n/a") || !timings.Contains("2/3 passed · 0 blocked · p50 111 ms · p95 222 ms")) throw new Exception("Trial statistics");
+Console.WriteLine("Browser timing summaries exclude blocked and failed trials");
 await RouteChecks.Run();
 await RecoveryChecks.Run();
 await WorkflowChecks.Run();

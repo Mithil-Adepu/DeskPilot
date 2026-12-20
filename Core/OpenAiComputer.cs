@@ -12,7 +12,7 @@ public sealed class OpenAiComputer(HttpClient http, string key, string model) : 
     string? call;
     string? previousGoal;
     bool lastSwitch;
-    internal bool Interrupted {get;set;}
+    internal bool Interrupted { get; set; }
 
     const string Guidance = """
         Work only in the currently selected window with the computer tool. If switch_window is
@@ -87,8 +87,8 @@ public sealed class OpenAiComputer(HttpClient http, string key, string model) : 
                     output = new { type = "computer_screenshot", image_url = image, detail = "original" }
                 });
             }
-            if(Interrupted)inputs.Add(new{role="user",content="The last action group was interrupted. Remaining actions were skipped. Reinspect this image and avoid repeating completed work."});
-            Interrupted=false;
+            if (Interrupted) inputs.Add(new { role = "user", content = "The last action group was interrupted. Remaining actions were skipped. Reinspect this image and avoid repeating completed work." });
+            Interrupted = false;
             if (previousGoal != job.Goal)
                 inputs.Add(new { role = "user", content = "I declined an action. Remaining actions were skipped. Replan from this screenshot. Updated task follows.\n" + job.Goal });
             body["input"] = inputs;

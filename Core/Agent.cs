@@ -12,7 +12,7 @@ public record Control(int Id, string Role, string Name, bool EmptyEditable, stri
     [System.Text.Json.Serialization.JsonIgnore] public string[] Options { get; init; } = Array.Empty<string>();
 }
 public record WindowOption(int Id, string Title);
-public record View(string Window, Control[] Controls, string? Image = null, WindowOption[]? Windows = null, int ActiveId = 1, int Width = 0, int Height = 0, bool Truncated = false,int Epoch=0,bool Browser=false);
+public record View(string Window, Control[] Controls, string? Image = null, WindowOption[]? Windows = null, int ActiveId = 1, int Width = 0, int Height = 0, bool Truncated = false, int Epoch = 0, bool Browser = false);
 public record Pixel(int X, int Y);
 public record Turn(Step[] Steps, int Tokens = 0);
 public record Step(string Action, string Reason, int Id = 0, string Text = "", int X = -1, int Y = -1, Pixel[]? Path = null, int Distance = 360, int[]? Keep = null);
@@ -33,18 +33,18 @@ public interface IPlanner
 public static class Agent
 {
     // Compare contents. New option arrays are allocated on every UIA inspection.
-    static bool SameControl(Control a,Control b) =>
-        a.Id==b.Id && a.Role==b.Role && a.Name==b.Name && a.State==b.State &&
-        a.EmptyEditable==b.EmptyEditable && a.Identity==b.Identity && a.LocalValue==b.LocalValue &&
+    static bool SameControl(Control a, Control b) =>
+        a.Id == b.Id && a.Role == b.Role && a.Name == b.Name && a.State == b.State &&
+        a.EmptyEditable == b.EmptyEditable && a.Identity == b.Identity && a.LocalValue == b.LocalValue &&
         a.Options.SequenceEqual(b.Options);
     static int Progress(View view)
     {
-        var hash=new HashCode();
-        hash.Add(view.Image);hash.Add(view.Epoch);
-        foreach(var c in view.Controls)
+        var hash = new HashCode();
+        hash.Add(view.Image); hash.Add(view.Epoch);
+        foreach (var c in view.Controls)
         {
-            hash.Add(c.Role);hash.Add(c.Name);hash.Add(c.EmptyEditable);hash.Add(c.State);hash.Add(c.LocalValue);
-            foreach(var option in c.Options)hash.Add(option);
+            hash.Add(c.Role); hash.Add(c.Name); hash.Add(c.EmptyEditable); hash.Add(c.State); hash.Add(c.LocalValue);
+            foreach (var option in c.Options) hash.Add(option);
         }
         return hash.ToHashCode();
     }
@@ -69,7 +69,7 @@ public static class Agent
             case "drag" when v.Image != null && s.Path is { Length: >= 2 and <= 128 } && s.Path.All(p => p != null && Valid(p.X, p.Y)) && s.Path[0] == new Pixel(s.X, s.Y):
             case "move" or "double" or "right" when v.Image != null && Valid(s.X, s.Y):
             case "point" when v.Image != null && s.X is >= 0 and <= 999 && s.Y is >= 0 and <= 999: return true;
-            case "key" when v.Browser && s.Text=="Find": throw new InvalidDataException("Use page text or scroll. Browser search moves focus outside the page.");
+            case "key" when v.Browser && s.Text == "Find": throw new InvalidDataException("Use page text or scroll. Browser search moves focus outside the page.");
             case "key" when v.Browser && s.Text is "NextTab" or "PreviousTab": return true;
             case "key" when s.Text is "Tab" or "ShiftTab" or "Down" or "Up" or "Escape" or "Enter" or "Left" or "Right" or "Home" or "End" or "PageUp" or "PageDown" or "Space" or "SelectAll" or "Find":
                 return true;
@@ -77,12 +77,12 @@ public static class Agent
         }
     }
 
-    public static async Task<string> Run(Job job, IDesktop desktop, IPlanner planner, Action<string> report, CancellationToken token, Func<CancellationToken, Task>? checkpoint = null,RunMetrics? metrics=null)
+    public static async Task<string> Run(Job job, IDesktop desktop, IPlanner planner, Action<string> report, CancellationToken token, Func<CancellationToken, Task>? checkpoint = null, RunMetrics? metrics = null)
     {
         if (job.Budget is < 1 or > 40 || string.IsNullOrWhiteSpace(job.Goal)) throw new ArgumentException("Enter a goal and a budget of 1–40 requests.");
-        metrics??=new(); metrics.Observed=false;
+        metrics ??= new(); metrics.Observed = false;
         var local = planner as LocalForm;
-        bool offline=planner is LocalForm or LocalCommand;
+        bool offline = planner is LocalForm or LocalCommand;
         int attempts = 0, verified = 0;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         try
@@ -94,15 +94,15 @@ public static class Agent
             int repeats = 0, total = 0, actions = 0, replans = 0;
             bool Found(View state) => job.Expected.Length > 0 && state.Controls.Any(c =>
                 c.Role is "Text" or "StatusBar" or "Heading" && c.Name.Contains(job.Expected, StringComparison.OrdinalIgnoreCase));
-            string Evidence() {metrics.Observed=true; return $"Observed “{job.Expected}” in visible text {(actions == 0 ? "before input" : "after input")} · external outcome unconfirmed · {actions} actions · {total} reported tokens";}
+            string Evidence() { metrics.Observed = true; return $"Observed “{job.Expected}” in visible text {(actions == 0 ? "before input" : "after input")} · external outcome unconfirmed · {actions} actions · {total} reported tokens"; }
             View? previous = null;
             void Remember(string entry) { history.Add(entry); if (history.Count > 10) history.RemoveAt(0); }
             void Interrupt(string why)
             {
-                if(planner is OpenAiComputer ai)ai.Interrupted=true;
-                report(why); Remember(why+" Discard pending actions. Replan from current evidence.");
-                job=job with {AutoFill=false};
-                recent.Clear();last="";repeats=0;
+                if (planner is OpenAiComputer ai) ai.Interrupted = true;
+                report(why); Remember(why + " Discard pending actions. Replan from current evidence.");
+                job = job with { AutoFill = false };
+                recent.Clear(); last = ""; repeats = 0;
             }
             async Task Checkpoint()
             {
@@ -115,15 +115,15 @@ public static class Agent
                 await Checkpoint();
                 report($"{(offline ? "Offline turn" : "Request")} {i}/{job.Budget} · {actions} actions · {total} reported tokens");
                 var view = await desktop.Inspect(token);
-                if(view.Epoch>0)job=job with{AutoFill=false};
+                if (view.Epoch > 0) job = job with { AutoFill = false };
                 if (Found(view)) return Evidence();
                 if (previous != null)
                 {
-                    int changes=Math.Abs(previous.Controls.Length-view.Controls.Length);
-                    for(int n=0;n<Math.Min(previous.Controls.Length,view.Controls.Length);n++)
-                        if(!SameControl(previous.Controls[n],view.Controls[n]))changes++;
+                    int changes = Math.Abs(previous.Controls.Length - view.Controls.Length);
+                    for (int n = 0; n < Math.Min(previous.Controls.Length, view.Controls.Length); n++)
+                        if (!SameControl(previous.Controls[n], view.Controls[n])) changes++;
                     var change = previous.Window != view.Window ? "Window title changed" :
-                        changes==0 ? "No accessible control change detected. Check before repeating" :
+                        changes == 0 ? "No accessible control change detected. Check before repeating" :
                         $"Updated interface · {changes} changed control positions";
                     report(change); Remember(change);
                 }
@@ -133,7 +133,7 @@ public static class Agent
                 metrics.Turns++;
                 var turn = await planner.Next(job, view, working.WithHistory(history), token);
                 report($"Planning {clock.ElapsedMilliseconds - planning} ms · {job.Budget - i} turns left · {total + turn.Tokens} reported tokens");
-                total += turn.Tokens;metrics.Tokens+=turn.Tokens;
+                total += turn.Tokens; metrics.Tokens += turn.Tokens;
                 await Checkpoint();
                 if (turn.Steps.Length is < 1 or > 12) throw new InvalidDataException("Empty or oversized action group.");
                 // Reject the whole group before applying anything if any action is malformed.
@@ -173,7 +173,7 @@ public static class Agent
                     {
                         var fresh = await desktop.Inspect(token);
                         if (Found(fresh)) return Evidence();
-                        if(fresh.Epoch!=planned.Epoch)
+                        if (fresh.Epoch != planned.Epoch)
                         {
                             Interrupt("Page changed after input.");
                             break;
@@ -181,7 +181,7 @@ public static class Agent
                         if (view.Width != fresh.Width || view.Height != fresh.Height || view.ActiveId != fresh.ActiveId || view.Window != fresh.Window)
                             return "Window changed during a group. Check the new view.";
                         if (s.Action is "set" or "click" && planned.Controls.FirstOrDefault(c => c.Id == s.Id) is { } oldField &&
-                            !fresh.Controls.Any(c => SameControl(c,oldField)))
+                            !fresh.Controls.Any(c => SameControl(c, oldField)))
                         {
                             local?.Record(s, FieldResult.SkippedForSafety);
                             return "Field changed while filling. Review the remaining entries.";
@@ -196,14 +196,14 @@ public static class Agent
                         var proposals = Proposal.Build(turn.Steps, j, view);
                         metrics.Reviews++;
                         Decision decision;
-                        try{decision=await desktop.Review(proposals,token);}
-                        catch(StaleView) when(!offline && replans<2)
+                        try { decision = await desktop.Review(proposals, token); }
+                        catch (StaleView) when (!offline && replans < 2)
                         {
-                            replans++;Interrupt("Layout changed before review.");break;
+                            replans++; Interrupt("Layout changed before review."); break;
                         }
-                        if(decision.Rescan && !offline)
+                        if (decision.Rescan && !offline)
                         {
-                            Interrupt("User requested a fresh inspection. No pending input sent.");break;
+                            Interrupt("User requested a fresh inspection. No pending input sent."); break;
                         }
                         if (!decision.Allow)
                         {
@@ -212,8 +212,8 @@ public static class Agent
                             if (correction.Length > 500 || job.Goal.Length + correction.Length > 6000)
                                 return "Correction limit reached. Start a new task.";
                             job = job with { Goal = job.Goal + "\nUser correction · " + correction };
-                            job=job with{AutoFill=false};
-                            metrics.Correction=job.Goal;
+                            job = job with { AutoFill = false };
+                            metrics.Correction = job.Goal;
                             Remember("User rejected the proposed action and remaining steps. Check the updated goal and view.");
                             report("Skipped remaining actions. Replanning with your correction.");
                             recent.Clear(); last = "";
@@ -231,10 +231,10 @@ public static class Agent
                             report($"Attempt {attempts} · {s.Action} · {(ask ? "reviewed" : "automatic")}");
                             await desktop.Execute(s, token);
                             if (s.Action == "switch" && s.Keep is { Length: > 0 }) working.Capture(view, s.Keep);
-                            actions++;metrics.Actions++;
+                            actions++; metrics.Actions++;
                             if (s.Action is "set" or "choose")
                             {
-                                verified++;metrics.Verified++;
+                                verified++; metrics.Verified++;
                                 local?.Record(s, FieldResult.Verified);
                             }
                             report($"{(s.Action is "set" or "choose" ? "Verified field" : "Dispatched")} · {clock.ElapsedMilliseconds - start} ms");
@@ -248,7 +248,7 @@ public static class Agent
                     catch (StaleView ex) when (!offline && replans < 2)
                     {
                         replans++;
-                        if(planner is OpenAiComputer ai)ai.Interrupted=true;
+                        if (planner is OpenAiComputer ai) ai.Interrupted = true;
                         report("Target changed before input. Inspecting again.");
                         Remember("Action was not applied. Replan using the new state. " + ex.Message);
                         break;

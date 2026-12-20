@@ -29,6 +29,7 @@ internal static class BrowserTrials
         shell.ContentRendered += async (_, _) =>
         {
             int passed = 0;
+            var samples = new List<Trial>();
             foreach (var (browser, relative) in new[]{
                 ("Chrome",@"Google\Chrome\Application\chrome.exe"),
                 ("Brave",@"BraveSoftware\Brave-Browser\Application\brave.exe"),
@@ -102,6 +103,8 @@ internal static class BrowserTrials
                                 if (window != null && Win.Windows().Contains(window)) CloseFixture(window.Handle, 0x10, 0, 0);
                             }
                         }
+                        var elapsedMs = timer.ElapsedMilliseconds;
+                        samples.Add(new(browser, auto, trial, result, elapsedMs, approvals));
                         File.AppendAllText(Path.Combine(folder, "results.jsonl"), JsonSerializer.Serialize(new
                         {
                             build = typeof(BrowserTrials).Assembly.GetName().Version?.ToString(),
@@ -111,8 +114,9 @@ internal static class BrowserTrials
                             result,
                             approvals,
                             timings,
-                            elapsedMs = timer.ElapsedMilliseconds
+                            elapsedMs
                         }) + Environment.NewLine);
+                        File.WriteAllText(Path.Combine(folder, "summary.txt"), TrialReport.Summarize(samples));
                         await Task.Delay(750);
                     }
             if (!stop.IsCancellationRequested) MessageBox.Show($"{passed}/18 verified. Results and isolated profiles are in {folder}");

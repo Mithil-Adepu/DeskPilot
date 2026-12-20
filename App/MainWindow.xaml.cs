@@ -63,13 +63,13 @@ public partial class MainWindow : Window
         Recall.Text = Memory.Recall(Goal.Text, Notes.Text);
         ShareNotes.IsChecked = false;
     }
-    void StageMode(object sender,RoutedEventArgs args)
+    void StageMode(object sender, RoutedEventArgs args)
     {
-        var enabled=Stages.IsChecked==true;
-        Expected.Visibility=ExpectedLabel.Visibility=enabled?Visibility.Collapsed:Visibility.Visible;
-        if(!enabled)SaveProgress.IsChecked=false;
-        ProgressOptions.Visibility=StageHelp.Visibility=StageExample.Visibility=enabled?Visibility.Visible:Visibility.Collapsed;
-        Auto.IsChecked=false; Auto.IsEnabled=!enabled && Provider.SelectedIndex!=1;
+        var enabled = Stages.IsChecked == true;
+        Expected.Visibility = ExpectedLabel.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
+        if (!enabled) SaveProgress.IsChecked = false;
+        ProgressOptions.Visibility = StageHelp.Visibility = StageExample.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+        Auto.IsChecked = false; Auto.IsEnabled = !enabled && Provider.SelectedIndex != 1;
     }
     void UpdateProvider()
     {
@@ -78,7 +78,7 @@ public partial class MainWindow : Window
         OpenConfig.Visibility = mode == 1 ? Visibility.Visible : Visibility.Collapsed;
         MoreWindows.Visibility = mode != 2 ? Visibility.Visible : Visibility.Collapsed;
         Extra.UnselectAll();
-        Stages.IsChecked=false;Stages.IsEnabled=mode!=2;
+        Stages.IsChecked = false; Stages.IsEnabled = mode != 2;
         Auto.IsEnabled = mode != 1; Auto.IsChecked = false;
         ShareNotes.IsEnabled = mode != 2; ShareNotes.IsChecked = false;
         Include.IsEnabled = mode != 2; Include.IsChecked = false;
@@ -120,9 +120,9 @@ public partial class MainWindow : Window
         Targets.SelectionChanged += (_, _) => { Auto.IsChecked = false; PinSelection(); };
         Extra.SelectionChanged += (_, _) => PinSelection();
         Width = Math.Min(Width, SystemParameters.WorkArea.Width); Height = Math.Min(Height, SystemParameters.WorkArea.Height);
-        Samples.ItemsSource=new[]{"Examples…","Read visible text","Find text deadline","Scroll down","Next tab","Click Help","Summarize the visible document in three bullets with dates and owners."};
-        Samples.SelectedIndex=0;
-        Minutes.ItemsSource=new[]{10,30,60};Minutes.SelectedItem=10;
+        Samples.ItemsSource = new[] { "Examples…", "Read visible text", "Find text deadline", "Scroll down", "Next tab", "Click Help", "Summarize the visible document in three bullets with dates and owners." };
+        Samples.SelectedIndex = 0;
+        Minutes.ItemsSource = new[] { 10, 30, 60 }; Minutes.SelectedItem = 10;
         Budget.ItemsSource = new[] { 1, 3, 5, 10, 20, 40 }; Budget.SelectedItem = 5;
         SourceInitialized += (_, _) =>
         {
@@ -198,27 +198,27 @@ public partial class MainWindow : Window
         Targets.ItemsSource = Win.Windows(); Extra.ItemsSource = Targets.ItemsSource;
         Targets.SelectedItem = prior; PinSelection(); Auto.IsChecked = false;
     }
-    void LoadSample(object sender,System.Windows.Controls.SelectionChangedEventArgs args)
+    void LoadSample(object sender, System.Windows.Controls.SelectionChangedEventArgs args)
     {
-        if(Samples.SelectedIndex<=0)return;
-        var sample=(string)Samples.SelectedItem;
-        Samples.SelectedIndex=0;
-        if(Goal.Text.Length>0 && MessageBox.Show(this,"Replace task text?","Example",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-        Goal.Text=sample;Stages.IsChecked=false;Expected.Clear();Auto.IsChecked=false;
+        if (Samples.SelectedIndex <= 0) return;
+        var sample = (string)Samples.SelectedItem;
+        Samples.SelectedIndex = 0;
+        if (Goal.Text.Length > 0 && MessageBox.Show(this, "Replace task text?", "Example", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+        Goal.Text = sample; Stages.IsChecked = false; Expected.Clear(); Auto.IsChecked = false;
         Report("Example loaded. Choose Offline for exact commands or Auto for local-first routing.");
     }
-    void ToggleResult(object sender,RoutedEventArgs args)
+    void ToggleResult(object sender, RoutedEventArgs args)
     {
-        var show=ResultText.Visibility!=Visibility.Visible;
-        ResultText.Visibility=show?Visibility.Visible:Visibility.Collapsed;
-        Log.Visibility=show?Visibility.Collapsed:Visibility.Visible;
-        ResultButton.Content=show?"Activity":"Show result";
+        var show = ResultText.Visibility != Visibility.Visible;
+        ResultText.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        Log.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+        ResultButton.Content = show ? "Activity" : "Show result";
     }
     void ResetResult()
     {
-        if(ResultText.Visibility==Visibility.Visible)ToggleResult(this,new());
-        ResultText.Clear();ResultButton.Visibility=Visibility.Collapsed;RunSummary.Text="Activity";
-        lastResult="";
+        if (ResultText.Visibility == Visibility.Visible) ToggleResult(this, new());
+        ResultText.Clear(); ResultButton.Visibility = Visibility.Collapsed; RunSummary.Text = "Activity";
+        lastResult = "";
     }
     void Report(string text)
     {
@@ -256,38 +256,38 @@ public partial class MainWindow : Window
         Routines.ItemsSource = tasks.Keys.ToArray(); Routines.Text = "";
         SaveSettings(sender, args);
     }
-    static readonly string ProgressFile=Path.Combine(Path.GetDirectoryName(FileName)!,"workflow-v1.dat");
+    static readonly string ProgressFile = Path.Combine(Path.GetDirectoryName(FileName)!, "workflow-v1.dat");
     static void SaveRemaining(string text)
     {
-        var tmp=ProgressFile+".tmp";
-        if(text.Length==0){File.Delete(tmp);File.Delete(ProgressFile);return;}
+        var tmp = ProgressFile + ".tmp";
+        if (text.Length == 0) { File.Delete(tmp); File.Delete(ProgressFile); return; }
         Directory.CreateDirectory(Path.GetDirectoryName(ProgressFile)!);
-        var bytes=ProtectedData.Protect(System.Text.Encoding.UTF8.GetBytes(text),null,DataProtectionScope.CurrentUser);
-        File.WriteAllBytes(tmp,bytes);
-        File.Move(tmp,ProgressFile,true);
+        var bytes = ProtectedData.Protect(System.Text.Encoding.UTF8.GetBytes(text), null, DataProtectionScope.CurrentUser);
+        File.WriteAllBytes(tmp, bytes);
+        File.Move(tmp, ProgressFile, true);
     }
-    void RestoreProgress(object sender,RoutedEventArgs args)
+    void RestoreProgress(object sender, RoutedEventArgs args)
     {
-        if(Provider.SelectedIndex==2){Report("Choose a cloud provider or Auto for sequences first.");return;}
+        if (Provider.SelectedIndex == 2) { Report("Choose a cloud provider or Auto for sequences first."); return; }
         try
         {
-            var text=System.Text.Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(ProgressFile),null,DataProtectionScope.CurrentUser));
+            var text = System.Text.Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(ProgressFile), null, DataProtectionScope.CurrentUser));
             Workflow.Parse(text);
-            if(text.Length>Goal.MaxLength)throw new InvalidDataException();
-            if(MessageBox.Show(this,"Replace the current task with unfinished stages? Check for partial actions before running again. Corrections are not saved.","Load checkpoint",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
-            Stages.IsChecked=true;Goal.Text=text;Expected.Clear();SaveProgress.IsChecked=true;
-            Include.IsChecked=ShareNotes.IsChecked=Vision.IsChecked=Auto.IsChecked=false;
-            Refresh(this,new());Targets.SelectedIndex=-1;Extra.UnselectAll();
+            if (text.Length > Goal.MaxLength) throw new InvalidDataException();
+            if (MessageBox.Show(this, "Replace the current task with unfinished stages? Check for partial actions before running again. Corrections are not saved.", "Load checkpoint", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            Stages.IsChecked = true; Goal.Text = text; Expected.Clear(); SaveProgress.IsChecked = true;
+            Include.IsChecked = ShareNotes.IsChecked = Vision.IsChecked = Auto.IsChecked = false;
+            Refresh(this, new()); Targets.SelectedIndex = -1; Extra.UnselectAll();
             Report("Review the first unfinished stage, select windows again and inspect before running.");
         }
-        catch(FileNotFoundException){Report("No saved stages.");}
-        catch{Report("No readable checkpoint for this Windows user.");}
+        catch (FileNotFoundException) { Report("No saved stages."); }
+        catch { Report("No readable checkpoint for this Windows user."); }
     }
-    void DiscardProgress(object sender,RoutedEventArgs args)
+    void DiscardProgress(object sender, RoutedEventArgs args)
     {
-        if(MessageBox.Show(this,"Delete saved stages?","Discard checkpoint",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-        try{SaveRemaining("");SaveProgress.IsChecked=false;Report("Checkpoint cleared.");}
-        catch{Report("Could not remove checkpoint.");}
+        if (MessageBox.Show(this, "Delete saved stages?", "Discard checkpoint", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+        try { SaveRemaining(""); SaveProgress.IsChecked = false; Report("Checkpoint cleared."); }
+        catch { Report("Could not remove checkpoint."); }
     }
     void Forget(object sender, RoutedEventArgs args)
     {
@@ -336,14 +336,14 @@ public partial class MainWindow : Window
     {
         bool corrected = !string.IsNullOrWhiteSpace(Correction.Text);
         Allow.IsEnabled = !corrected && pauseGate == null;
-        Rescan.IsEnabled=!corrected && pauseGate==null;
+        Rescan.IsEnabled = !corrected && pauseGate == null;
         Revise.IsEnabled = corrected && pauseGate == null;
     }
     void EditCorrection(object sender, System.Windows.Controls.TextChangedEventArgs args)
     {
         if (IsLoaded) ReviewButtons();
     }
-    void OnRescan(object sender,RoutedEventArgs args)=>pending?.TrySetResult(new(false,Rescan:true));
+    void OnRescan(object sender, RoutedEventArgs args) => pending?.TrySetResult(new(false, Rescan: true));
     void OnRevise(object sender, RoutedEventArgs args) => pending?.TrySetResult(new(false, Correction.Text));
     async Task<Decision> Confirm(WindowRef current, Proposal[] proposals, string? image)
     {
@@ -356,7 +356,7 @@ public partial class MainWindow : Window
             $"{i + 1}. {p.Step.Action} · {p.Target?.Name} {p.Step.Text}" +
             (p.Step.X >= 0 ? $" ({p.Step.X}, {p.Step.Y})" : "") + " · " + p.Step.Reason));
         Details.ScrollToHome();
-        Rescan.Visibility=localRun?Visibility.Collapsed:Visibility.Visible;
+        Rescan.Visibility = localRun ? Visibility.Collapsed : Visibility.Visible;
         Steer.Visibility = localRun ? Visibility.Collapsed : Visibility.Visible;
         Correction.Clear();
         ReviewButtons();
@@ -386,17 +386,17 @@ public partial class MainWindow : Window
         Log.Clear(); ResetResult();
         if (Targets.SelectedItem is not WindowRef target) { Report("Choose an open, non-minimized window."); return; }
         int mode = Provider.SelectedIndex;
-        var route=Routing.Choose(mode,Goal.Text,Stages.IsChecked==true);
-        localRun=route is Route.Forms or Route.Command;
-        if(mode==3 && !preview && !localRun && MessageBox.Show(this,"This task needs Gemini. Share your task, selected window titles, visible controls and enabled images or context? API charges may apply.","Confirm cloud routing",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
-        if(mode==3)mode=localRun?2:0;
+        var route = Routing.Choose(mode, Goal.Text, Stages.IsChecked == true);
+        localRun = route is Route.Forms or Route.Command;
+        if (mode == 3 && !preview && !localRun && MessageBox.Show(this, "This task needs Gemini. Share your task, selected window titles, visible controls and enabled images or context? API charges may apply.", "Confirm cloud routing", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (mode == 3) mode = localRun ? 2 : 0;
         if (!preview && mode != 2 && string.IsNullOrWhiteSpace(mode == 0 ? Secret.Password : OpenSecret.Password)) { Settings.IsExpanded = true; Report("Enter the selected provider’s key first."); return; }
         if (!preview && mode == 1)
         {
             if (Vision.IsChecked != true) { Report("Check Send window images to use OpenAI."); return; }
             if (MessageBox.Show(this, "This run sends screenshots to the paid OpenAI API and uses server-side response history. Continue?", "OpenAI computer use", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         }
-        using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(!preview && Stages.IsChecked==true?(int)Minutes.SelectedItem:10));
+        using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(!preview && Stages.IsChecked == true ? (int)Minutes.SelectedItem : 10));
         running = cts; Pause.IsEnabled = !preview; Stop.IsEnabled = true; Editor.IsEnabled = TaskCard.IsEnabled = false; Log.Clear();
         Status.Text = preview ? "Local inspection" : mode switch { 0 => "Running · Gemini", 1 => "Running · OpenAI", _ => "Running · offline" };
         Report($"{DateTime.Now:T} · {Status.Text}");
@@ -414,27 +414,27 @@ public partial class MainWindow : Window
                 windows.Add((w.Title, new Desktop(w, Vision.IsChecked == true, (proposals, image) => Confirm(w, proposals, image))
                 { Metric = Timings.IsChecked == true ? line => Dispatcher.InvokeAsync(() => Report(line)) : null }.Bind(selected)));
             }
-            async Task<(string Title,IDesktop Desktop)> Renew(int index,CancellationToken token)
+            async Task<(string Title, IDesktop Desktop)> Renew(int index, CancellationToken token)
             {
-                var prior=approved[index];
-                var old=await selections[prior].WaitAsync(token);
-                if(!old.Browser)throw new TargetChanged("Application changed. Inspect again.");
-                var live=await Task.Run(()=>Scope.Read(prior),token);
+                var prior = approved[index];
+                var old = await selections[prior].WaitAsync(token);
+                if (!old.Browser) throw new TargetChanged("Application changed. Inspect again.");
+                var live = await Task.Run(() => Scope.Read(prior), token);
                 token.ThrowIfCancellationRequested();
-                if(!live.Browser || live.Identity==old.Identity ||
-                    MessageBox.Show(this,$"The active document changed after an action. Check the actual page, including its address. Continue sharing this page with the selected provider?\n\n{live.Identity.Title}\n\nEarlier approvals will expire.","Review new browser page",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)
+                if (!live.Browser || live.Identity == old.Identity ||
+                    MessageBox.Show(this, $"The active document changed after an action. Check the actual page, including its address. Continue sharing this page with the selected provider?\n\n{live.Identity.Title}\n\nEarlier approvals will expire.", "Review new browser page", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
                     throw new TargetChanged("Document authorization expired. Select the target again.");
                 token.ThrowIfCancellationRequested();
-                live.Check(await Task.Run(()=>Scope.Read(prior),token));
-                var next=prior with{Title=live.Identity.Title};
-                approved[index]=next;
-                selections[next]=Task.FromResult(live);
-                Auto.IsChecked=false;
-                navigationUsed=true;
-                Targets.Visibility=MoreWindows.Visibility=Visibility.Collapsed;
-                return (next.Title,new Desktop(next,Vision.IsChecked==true,(p,img)=>Confirm(next,p,img)).Bind(live));
+                live.Check(await Task.Run(() => Scope.Read(prior), token));
+                var next = prior with { Title = live.Identity.Title };
+                approved[index] = next;
+                selections[next] = Task.FromResult(live);
+                Auto.IsChecked = false;
+                navigationUsed = true;
+                Targets.Visibility = MoreWindows.Visibility = Visibility.Collapsed;
+                return (next.Title, new Desktop(next, Vision.IsChecked == true, (p, img) => Confirm(next, p, img)).Bind(live));
             }
-            var desktop = new Workspace(windows.ToArray(), Report, Render){Renew=mode==2?null:Renew};
+            var desktop = new Workspace(windows.ToArray(), Report, Render) { Renew = mode == 2 ? null : Renew };
             if (preview)
             {
                 var view = await desktop.Inspect(cts.Token);
@@ -450,46 +450,46 @@ public partial class MainWindow : Window
                 var job = new Job(Goal.Text, context, (int)Budget.SelectedItem, Auto.IsChecked == true, Expected.Text.Trim());
                 IPlanner Create() => route switch
                 {
-                    Route.Command=>new LocalCommand(),
+                    Route.Command => new LocalCommand(),
                     Route.Gemini => new Gemini(Http, Secret.Password.Trim(), Model.Text.Trim()),
                     Route.OpenAI => new OpenAiComputer(Http, OpenSecret.Password.Trim(), OpenModel.Text.Trim()),
                     _ => new LocalForm()
                 };
-                var metrics=new RunMetrics();
-                var clock=System.Diagnostics.Stopwatch.StartNew();
+                var metrics = new RunMetrics();
+                var clock = System.Diagnostics.Stopwatch.StartNew();
                 void UpdateSummary()
                 {
-                    RunSummary.Text=$"{route} · {clock.Elapsed:mm\\:ss} · {metrics.Turns}/{job.Budget} turns · {metrics.Actions} actions";
-                    RunSummary.ToolTip=$"{metrics.Reviews} reviews · {metrics.Verified} verified edits · {metrics.Tokens} reported tokens";
+                    RunSummary.Text = $"{route} · {clock.Elapsed:mm\\:ss} · {metrics.Turns}/{job.Budget} turns · {metrics.Actions} actions";
+                    RunSummary.ToolTip = $"{metrics.Reviews} reviews · {metrics.Verified} verified edits · {metrics.Tokens} reported tokens";
                 }
-                var timer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
-                timer.Tick+=(_,_)=>UpdateSummary();
-                UpdateSummary();timer.Start();
+                var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+                timer.Tick += (_, _) => UpdateSummary();
+                UpdateSummary(); timer.Start();
                 string result;
                 try
                 {
-                    if(Stages.IsChecked==true)
+                    if (Stages.IsChecked == true)
                     {
-                        var sequence=Workflow.Parse(job.Goal);
-                        var save=SaveProgress.IsChecked==true;
-                        if(save && File.Exists(ProgressFile) && MessageBox.Show(this,"Replace the previous checkpoint with this sequence?","Save progress",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+                        var sequence = Workflow.Parse(job.Goal);
+                        var save = SaveProgress.IsChecked == true;
+                        if (save && File.Exists(ProgressFile) && MessageBox.Show(this, "Replace the previous checkpoint with this sequence?", "Save progress", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                         void Record(int count)
                         {
-                            if(!save)return;
-                            try{SaveRemaining(Workflow.Remaining(sequence,count));}
-                            catch{throw new InvalidDataException("Checkpoint update failed. Check for repeated steps before resuming.");}
+                            if (!save) return;
+                            try { SaveRemaining(Workflow.Remaining(sequence, count)); }
+                            catch { throw new InvalidDataException("Checkpoint update failed. Check for repeated steps before resuming."); }
                         }
                         Record(0);
-                        var outcome=await Workflow.Run(sequence,job,desktop,Create,metrics,Report,cts.Token,Checkpoint,Record);
-                        result=$"{outcome.Completed}/{outcome.Count} stages checked · {outcome.Message}";
+                        var outcome = await Workflow.Run(sequence, job, desktop, Create, metrics, Report, cts.Token, Checkpoint, Record);
+                        result = $"{outcome.Completed}/{outcome.Count} stages checked · {outcome.Message}";
                     }
-                    else result=await Agent.Run(job,desktop,Create(),Report,cts.Token,Checkpoint,metrics);
+                    else result = await Agent.Run(job, desktop, Create(), Report, cts.Token, Checkpoint, metrics);
                 }
-                finally {timer.Stop();UpdateSummary();Report($"{metrics.Turns} turns · {metrics.Reviews} reviews · {metrics.Actions} actions · {metrics.Verified} verified edits · {metrics.Tokens} tokens");}
+                finally { timer.Stop(); UpdateSummary(); Report($"{metrics.Turns} turns · {metrics.Reviews} reviews · {metrics.Actions} actions · {metrics.Verified} verified edits · {metrics.Tokens} tokens"); }
                 Report(result);
-                ResultText.Text=result;
-                ResultButton.Visibility=Visibility.Visible;
-                string prefix = route==Route.Command?"Local result · ":"Model result · ";
+                ResultText.Text = result;
+                ResultButton.Visibility = Visibility.Visible;
+                string prefix = route == Route.Command ? "Local result · " : "Model result · ";
                 lastResult = result.StartsWith(prefix, StringComparison.Ordinal) ? result[prefix.Length..] : "";
             }
         }
@@ -507,13 +507,16 @@ public partial class MainWindow : Window
         }
         catch (System.Windows.Automation.ElementNotAvailableException) { Report("The selected control disappeared. Inspect the page again."); }
         catch (Exception ex) { Report(ex is StaleView or InvalidOperationException or InvalidDataException or ArgumentException ? ex.Message : "Desktop operation interrupted. Check the selected window and inspect again."); }
-        finally {
-            if(navigationUsed){
-                navigationUsed=false;
-                Targets.Visibility=Visibility.Visible;
-                MoreWindows.Visibility=Provider.SelectedIndex==2?Visibility.Collapsed:Visibility.Visible;
-                Refresh(this,new());Targets.SelectedIndex=-1;Extra.UnselectAll();
+        finally
+        {
+            if (navigationUsed)
+            {
+                navigationUsed = false;
+                Targets.Visibility = Visibility.Visible;
+                MoreWindows.Visibility = Provider.SelectedIndex == 2 ? Visibility.Collapsed : Visibility.Visible;
+                Refresh(this, new()); Targets.SelectedIndex = -1; Extra.UnselectAll();
             }
-            running = null; pauseGate = null; Pause.IsEnabled = false; Pause.Content = "Pause"; ReviewButtons(); Stop.IsEnabled = false; Editor.IsEnabled = TaskCard.IsEnabled = true; Status.Text = "Idle · review the result"; }
+            running = null; pauseGate = null; Pause.IsEnabled = false; Pause.Content = "Pause"; ReviewButtons(); Stop.IsEnabled = false; Editor.IsEnabled = TaskCard.IsEnabled = true; Status.Text = "Idle · review the result";
+        }
     }
 }

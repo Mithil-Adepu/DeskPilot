@@ -82,7 +82,7 @@ internal static class Win
             encoder.Frames.Add(BitmapFrame.Create(source));
             using var ms = new MemoryStream();
             encoder.Save(ms);
-            return Convert.ToBase64String(ms.GetBuffer(),0,checked((int)ms.Length));
+            return Convert.ToBase64String(ms.GetBuffer(), 0, checked((int)ms.Length));
         }
         finally { SelectObject(buffer, old); DeleteObject(bmp); DeleteDC(buffer); ReleaseDC(0, dc); }
     }
@@ -132,7 +132,7 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
         void Walk(AutomationElement parent, int depth)
         {
             if (depth > 30) { clipped = true; return; }
-            string? parentId=null;
+            string? parentId = null;
             for (var item = walker.GetFirstChild(parent, cache); item != null; item = walker.GetNextSibling(item, cache))
             {
                 token.ThrowIfCancellationRequested();
@@ -173,12 +173,12 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
                     {
                         int id = elements.Count + 1;
                         elements[id] = (item, new(id, role, name[..Math.Min(130, name.Length)], empty, state)
-                        { Identity = Scope.Field(item,info,parentId??=Scope.Runtime(parent)), LocalValue = observed, Options = options });
+                        { Identity = Scope.Field(item, info, parentId ??= Scope.Runtime(parent)), LocalValue = observed, Options = options });
                     }
                 }
-                if(visited>=550 || elements.Count>=110)return;
+                if (visited >= 550 || elements.Count >= 110) return;
                 Walk(item, depth + 1);
-                if(visited>=550 || elements.Count>=110)return;
+                if (visited >= 550 || elements.Count >= 110) return;
             }
         }
         Walk(root, 0);
@@ -189,7 +189,7 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
         image = vision ? Win.Snapshot(hwnd, surface, out width, out height) : null;
         if (vision) Metric?.Invoke($"Capture and encode {watch.ElapsedMilliseconds} ms");
         Current(true);
-        return new View(title, elements.Values.Select(e => e.Data).ToArray(), image, Width: width, Height: height,Browser:active.Browser, Truncated: clipped || visited >= 550 || elements.Count >= 110);
+        return new View(title, elements.Values.Select(e => e.Data).ToArray(), image, Width: width, Height: height, Browser: active.Browser, Truncated: clipped || visited >= 550 || elements.Count >= 110);
     }, token);
 
     public async Task<Decision> Review(Proposal[] proposals, CancellationToken token)
@@ -220,7 +220,7 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
         await Task.Run(async () =>
         {
             Guard(token);
-            if (s.Action is "key" or "type") { Input.Keyboard(hwnd, s, token,binding!.Root); return; }
+            if (s.Action is "key" or "type") { Input.Keyboard(hwnd, s, token, binding!.Root); return; }
             if (s.Action is "point" or "scroll" or "right" or "move" or "double" or "drag")
             {
                 Input.Mouse(hwnd, surface, s, image, token);
