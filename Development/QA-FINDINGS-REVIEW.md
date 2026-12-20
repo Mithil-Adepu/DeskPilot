@@ -1,0 +1,4 @@
+# Baseline
+Clean main and origin/main matched tag v0.9.0 at ee3282df8cf173e3994171fe211c69d2184b0032. No newer fixes. Original portable suite passed here. No repository AGENTS file.
+The supplied instructions and screenshot report ten unsuccessful browser completion reports despite visible input, successful native trials, unsafe tab substitution and four-label truncation. The laptop ZIP and evidence files were unavailable in this Linux workspace. Their checksum, browser timing, hotkey conflicts and installed smoke-test causes remain unverified.
+Source inspection confirms immediate comparison after a single SetValue, no document binding, missing local exception mapping, Take(4), and a generic Gemini HTTP message. The final successful Preview establishes a visible value at preview time, not what UI Automation returned immediately after dispatch.
