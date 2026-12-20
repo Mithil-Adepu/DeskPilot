@@ -1,6 +1,8 @@
 # DeskPilot for Windows 11
 
-**1.0.0 · local Windows validation build**. Use the ZIP from the local handoff. Start with [Install or update](#install-or-update) and the [Windows acceptance guide](Development/1.0-ACCEPTANCE.md). Windows behavior, speed on the target laptop and live provider quality still need independent tests.
+**[Download DeskPilot 1.0.1 for Windows x64](https://github.com/Mithil-Adepu/DeskPilot/releases/download/v1.0.1/DeskPilot-1.0.1-win-x64.zip)** · [Release notes and checksum](https://github.com/Mithil-Adepu/DeskPilot/releases/tag/v1.0.1)
+
+This is a supervised preview. Start with [Install or update](#install-or-update) and the [Windows acceptance guide](Development/1.0-ACCEPTANCE.md). Windows behavior, speed on the target laptop and live provider quality still need independent tests.
 
 ## Everyday desktop tasks
 
@@ -49,8 +51,8 @@ DeskPilot is a personal desktop assistant. Choose the windows it can work in, de
 
 ## Install or update
 
-1. Download **DeskPilot-1.0.0-win-x64.zip** and the matching SHA-256 file from the local handoff. GitHub's separate source archives require building. The executable is unsigned.
-2. In PowerShell, run `Get-FileHash .\DeskPilot-1.0.0-win-x64.zip -Algorithm SHA256` in your downloads folder. Compare the result with the published checksum.
+1. Download **DeskPilot-1.0.1-win-x64.zip** and the matching SHA-256 file from [GitHub Releases](https://github.com/Mithil-Adepu/DeskPilot/releases/tag/v1.0.1) under **Assets**. GitHub's separate source archives require building. The executable is unsigned.
+2. In PowerShell, run `Get-FileHash .\DeskPilot-1.0.1-win-x64.zip -Algorithm SHA256` in your downloads folder. Compare the result with the published checksum.
 3. Right-click the ZIP and choose **Extract All** into a new folder. Run **DeskPilot.exe** as a regular user. Keep its files together. The .NET runtime is included.
 4. To update, close DeskPilot and open the executable from the new folder. This build uses the desktop preview settings for the current Windows account. Keep the previous executable for rollback. Delete the old application folder only when you no longer need it.
 

@@ -15,8 +15,12 @@ internal static class Smoke
         System.Windows.Automation.AutomationProperties.SetName(field, "Practice input");
         var target = new Window { Title = "DeskPilot local test", Width = 420, Height = 180, Content = field };
         var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(38));
+        // Replacing Content for the second fixture raises ContentRendered again.
+        bool started = false;
         target.ContentRendered += async (_, _) =>
         {
+            if (started) return;
+            started = true;
             try
             {
                 target.Activate();
