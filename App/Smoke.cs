@@ -12,49 +12,55 @@ internal static class Smoke
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         var shell = new MainWindow(true) { ShowActivated = false };
         var field = new TextBox { Margin = new Thickness(16), Height = 42 };
-        System.Windows.Automation.AutomationProperties.SetName(field,"Practice input");
-        var target = new Window { Title="DeskPilot local test", Width=420, Height=180, Content=field };
+        System.Windows.Automation.AutomationProperties.SetName(field, "Practice input");
+        var target = new Window { Title = "DeskPilot local test", Width = 420, Height = 180, Content = field };
         var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25));
-        target.ContentRendered += async (_,_) => {
-            try {
+        target.ContentRendered += async (_, _) =>
+        {
+            try
+            {
                 var native = new WindowInteropHelper(target).Handle;
-                var desktop = new Desktop(new(native,target.Title,(uint)Environment.ProcessId),true,(_,_,_) => Task.FromResult(false));
+                var desktop = new Desktop(new(native, target.Title, (uint)Environment.ProcessId), true, (_, _, _) => Task.FromResult(false));
                 var state = await desktop.Inspect(timeout.Token);
                 if (state.Image is null || Convert.FromBase64String(state.Image).Length < 200) throw new InvalidOperationException("Missing image");
-                var edit = state.Controls.Single(c=>c.Name=="Practice input"&&c.EmptyEditable);
-                await desktop.Execute(new Step("set","Smoke fixture",edit.Id,"Pune"),timeout.Token);
-                if (field.Text!="Pune") throw new InvalidOperationException("Value not committed");
+                var edit = state.Controls.Single(c => c.Name == "Practice input" && c.EmptyEditable);
+                await desktop.Execute(new Step("set", "Smoke fixture", edit.Id, "Pune"), timeout.Token);
+                if (field.Text != "Pune") throw new InvalidOperationException("Value not committed");
                 var updated = await desktop.Inspect(timeout.Token);
-                if (updated.Controls.Any(c=>c.Name=="Practice input"&&c.EmptyEditable)) throw new InvalidOperationException("State not updated");
-                if(updated.Width<1||updated.Height<1)throw new InvalidOperationException("Bad screenshot dimensions");
-                await desktop.Execute(new Step("click","Click fixture",edit.Id),timeout.Token);
+                if (updated.Controls.Any(c => c.Name == "Practice input" && c.EmptyEditable)) throw new InvalidOperationException("State not updated");
+                if (updated.Width < 1 || updated.Height < 1) throw new InvalidOperationException("Bad screenshot dimensions");
+                await desktop.Execute(new Step("click", "Click fixture", edit.Id), timeout.Token);
                 await Task.Delay(250);
-                if(!field.IsKeyboardFocused)throw new InvalidOperationException("Click failed");
+                if (!field.IsKeyboardFocused) throw new InvalidOperationException("Click failed");
                 await desktop.Inspect(timeout.Token);
-                await desktop.Execute(new Step("key","Select text",Text:"SelectAll"),timeout.Token);
+                await desktop.Execute(new Step("key", "Select text", Text: "SelectAll"), timeout.Token);
                 await Task.Delay(200);
                 await desktop.Inspect(timeout.Token);
-                await desktop.Execute(new Step("type","Enter sample text",Text:"Mira 42"),timeout.Token);
+                await desktop.Execute(new Step("type", "Enter sample text", Text: "Mira 42"), timeout.Token);
                 await Task.Delay(250);
-                if(field.Text!="Mira 42")throw new InvalidOperationException("Keyboard readback failed");
+                if (field.Text != "Mira 42") throw new InvalidOperationException("Keyboard readback failed");
                 field.Clear();
                 await Task.Delay(160);
-                var offlineResult=await Agent.Run(new Job("Practice input = Offline","",3,true),desktop,new LocalForm(),_=>{},timeout.Token);
-                if(field.Text!="Offline"||!offlineResult.Contains("Filled 1 fields"))throw new InvalidOperationException("Offline loop failed: "+offlineResult);
+                var offlineResult = await Agent.Run(new Job("Practice input = Offline", "", 3, true), desktop, new LocalForm(), _ => { }, timeout.Token);
+                if (field.Text != "Offline" || !offlineResult.Contains("Filled 1 fields")) throw new InvalidOperationException("Offline loop failed: " + offlineResult);
                 app.Shutdown(0);
-            } catch(Exception ex) {
-                System.IO.File.WriteAllText("smoke-failure.txt",ex.ToString());
+            }
+            catch (Exception ex)
+            {
+                System.IO.File.WriteAllText("smoke-failure.txt", ex.ToString());
                 app.Shutdown(1);
             }
         };
         // Render the blank test instance only. It never reads user settings or enumerates live titles.
-        if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true"){
-            shell.ContentRendered+=(_,_)=>{
-                var canvas=new System.Windows.Media.Imaging.RenderTargetBitmap((int)shell.ActualWidth,(int)shell.ActualHeight,96,96,System.Windows.Media.PixelFormats.Pbgra32);
+        if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true")
+        {
+            shell.ContentRendered += (_, _) =>
+            {
+                var canvas = new System.Windows.Media.Imaging.RenderTargetBitmap((int)shell.ActualWidth, (int)shell.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
                 canvas.Render(shell);
-                var enc=new System.Windows.Media.Imaging.PngBitmapEncoder();
+                var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
                 enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(canvas));
-                using var file=System.IO.File.Create("deskpilot-preview.png");
+                using var file = System.IO.File.Create("deskpilot-preview.png");
                 enc.Save(file);
             };
         }

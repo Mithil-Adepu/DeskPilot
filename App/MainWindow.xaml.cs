@@ -13,48 +13,56 @@ public partial class MainWindow : Window
 {
     static readonly string FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeskPilot", "settings.dat");
     static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(45) };
-    record Saved(string Key, string Model, string Facts, Dictionary<string, string> Tasks, string? OpenKey=null,string? OpenName=null);
+    record Saved(string Key, string Model, string Facts, Dictionary<string, string> Tasks, string? OpenKey = null, string? OpenName = null);
     Dictionary<string, string> tasks = new();
     CancellationTokenSource? running;
     TaskCompletionSource<bool>? pending;
     TaskCompletionSource<bool>? pauseGate;
     bool hotkey;
-    void UpdateProvider(){
-        int mode=Provider.SelectedIndex;
-        GeminiConfig.Visibility=mode==0?Visibility.Visible:Visibility.Collapsed;
-        OpenConfig.Visibility=mode==1?Visibility.Visible:Visibility.Collapsed;
-        MoreWindows.Visibility=mode==0?Visibility.Visible:Visibility.Collapsed;
+    void UpdateProvider()
+    {
+        int mode = Provider.SelectedIndex;
+        GeminiConfig.Visibility = mode == 0 ? Visibility.Visible : Visibility.Collapsed;
+        OpenConfig.Visibility = mode == 1 ? Visibility.Visible : Visibility.Collapsed;
+        MoreWindows.Visibility = mode == 0 ? Visibility.Visible : Visibility.Collapsed;
         Extra.UnselectAll();
-        Auto.IsEnabled=mode!=1;Auto.IsChecked=false;
-        Include.IsEnabled=mode!=2;Include.IsChecked=false;
-        Vision.IsEnabled=mode!=2;Vision.IsChecked=false;
-        Settings.IsExpanded=mode switch{0=>Secret.Password.Length==0,1=>OpenSecret.Password.Length==0,_=>false};
-        Privacy.Text=mode switch{
-            1=>"Paid API · requires window images. OpenAI receives the task and screenshots, and stores response state. Use a clean window.",
-            2=>"No network. Enter one Field name = value per line. Use the exact field names shown by Inspect locally. Only empty fields are filled.",
-            _=>"Gemini receives your task, selected titles, visible labels and recent actions. Images are optional. Keep sensitive data out of view."
+        Auto.IsEnabled = mode != 1; Auto.IsChecked = false;
+        Include.IsEnabled = mode != 2; Include.IsChecked = false;
+        Vision.IsEnabled = mode != 2; Vision.IsChecked = false;
+        Settings.IsExpanded = mode switch { 0 => Secret.Password.Length == 0, 1 => OpenSecret.Password.Length == 0, _ => false };
+        Privacy.Text = mode switch
+        {
+            1 => "Paid API · requires window images. OpenAI receives the task and screenshots, and stores response state. Use a clean window.",
+            2 => "No network. Enter one Field name = value per line. Use the exact field names shown by Inspect locally. Only empty fields are filled.",
+            _ => "Gemini receives your task, selected titles, visible labels and recent actions. Images are optional. Keep sensitive data out of view."
         };
     }
-    void OnPause(object sender,RoutedEventArgs args){
-        if(pauseGate==null){
-            pauseGate=new(TaskCreationOptions.RunContinuationsAsynchronously);
-            Status.Text="Pause requested · finishes the current operation";
-            Pause.Content="Resume";Allow.IsEnabled=false;
-        }else{
-            pauseGate.TrySetResult(true);pauseGate=null;
-            Status.Text="Running";Pause.Content="Pause";Allow.IsEnabled=true;
+    void OnPause(object sender, RoutedEventArgs args)
+    {
+        if (pauseGate == null)
+        {
+            pauseGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            Status.Text = "Pause requested · finishes the current operation";
+            Pause.Content = "Resume"; Allow.IsEnabled = false;
+        }
+        else
+        {
+            pauseGate.TrySetResult(true); pauseGate = null;
+            Status.Text = "Running"; Pause.Content = "Pause"; Allow.IsEnabled = true;
         }
     }
-    async Task Checkpoint(CancellationToken token){
-        while(pauseGate is {} gate){
-            Status.Text="Paused · stop to change the task";
+    async Task Checkpoint(CancellationToken token)
+    {
+        while (pauseGate is { } gate)
+        {
+            Status.Text = "Paused · stop to change the task";
             await gate.Task.WaitAsync(token);
         }
     }
-    public MainWindow(bool smoke=false)
+    public MainWindow(bool smoke = false)
     {
         InitializeComponent();
-        Width=Math.Min(Width,SystemParameters.WorkArea.Width); Height=Math.Min(Height,SystemParameters.WorkArea.Height);
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width); Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         Budget.ItemsSource = new[] { 1, 3, 5, 10, 20, 40 }; Budget.SelectedItem = 5;
         SourceInitialized += (_, _) =>
         {
@@ -64,19 +72,19 @@ public partial class MainWindow : Window
             if (!hotkey) Status.Text = "Hotkey unavailable. Use the Stop button.";
         };
         Closed += (_, _) => { Cancel(); if (hotkey) Win.UnregisterHotKey(new WindowInteropHelper(this).Handle, 10); };
-        if(!smoke)Loaded += (_, _) => Refresh(this, new());
+        if (!smoke) Loaded += (_, _) => Refresh(this, new());
         try
         {
             if (!smoke && File.Exists(FileName))
             {
                 var bytes = ProtectedData.Unprotect(File.ReadAllBytes(FileName), null, DataProtectionScope.CurrentUser);
                 var data = JsonSerializer.Deserialize<Saved>(bytes)!;
-                OpenSecret.Password=data.OpenKey??"";OpenModel.Text=data.OpenName??"gpt-5.4";Secret.Password = data.Key; Model.Text = data.Model; Facts.Text = data.Facts; tasks = data.Tasks;
+                OpenSecret.Password = data.OpenKey ?? ""; OpenModel.Text = data.OpenName ?? "gpt-5.4"; Secret.Password = data.Key; Model.Text = data.Model; Facts.Text = data.Facts; tasks = data.Tasks;
                 Routines.ItemsSource = tasks.Keys.ToArray();
             }
         }
         catch { Report("Unable to read saved settings. Check the Windows account."); }
-        Provider.SelectionChanged+=(_,_)=>UpdateProvider();Provider.SelectedIndex=0;
+        Provider.SelectionChanged += (_, _) => UpdateProvider(); Provider.SelectedIndex = 0;
     }
     nint Hook(nint hwnd, int message, nint w, nint l, ref bool handled)
     {
@@ -100,7 +108,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            var data = new Saved(Secret.Password.Trim(), Model.Text.Trim(), Facts.Text, tasks,OpenSecret.Password.Trim(),OpenModel.Text.Trim());
+            var data = new Saved(Secret.Password.Trim(), Model.Text.Trim(), Facts.Text, tasks, OpenSecret.Password.Trim(), OpenModel.Text.Trim());
             var bytes = ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(data), null, DataProtectionScope.CurrentUser);
             Directory.CreateDirectory(Path.GetDirectoryName(FileName)!);
             File.WriteAllBytes(FileName + ".tmp", bytes);
@@ -132,16 +140,17 @@ public partial class MainWindow : Window
     {
         if (MessageBox.Show("Erase tasks, context and key?", "DeskPilot", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         try { File.Delete(FileName); File.Delete(FileName + ".tmp"); } catch { Report("Could not remove saved data."); return; }
-        OpenSecret.Clear();Secret.Clear(); Tree.Clear();ClickPreview.Source=null;Facts.Clear(); tasks.Clear(); Routines.ItemsSource = null; Routines.Text = ""; Goal.Clear(); Log.Clear();
+        OpenSecret.Clear(); Secret.Clear(); Tree.Clear(); ClickPreview.Source = null; Facts.Clear(); tasks.Clear(); Routines.ItemsSource = null; Routines.Text = ""; Goal.Clear(); Expected.Clear(); Log.Clear(); ScreenTitle.Text = "Observation"; Indicator.Text = "";
     }
-    void Render(View view){
-        ScreenTitle.Text=view.Window;
-        Indicator.Text=$"{view.Controls.Length} controls";
-        Tree.Text=string.Join("\n",view.Controls.Select(c=>$"{c.Id,3}   {c.Role,-12}  {c.Name} {(c.EmptyEditable?" · empty":"")}"));
-        if(view.Image!=null)PreviewPoint(view.Image,-1,-1);
-        else{ClickPreview.Visibility=Visibility.Collapsed;Tree.Visibility=Visibility.Visible;}
+    void Render(View view)
+    {
+        ScreenTitle.Text = view.Window;
+        Indicator.Text = $"{view.Controls.Length} controls";
+        Tree.Text = string.Join("\n", view.Controls.Select(c => $"{c.Id,3}   {c.Role,-12}  {c.Name} {(c.State is null ? "" : " · " + c.State)}"));
+        if (view.Image != null) PreviewPoint(view.Image, -1, -1);
+        else { ClickPreview.Visibility = Visibility.Collapsed; Tree.Visibility = Visibility.Visible; }
     }
-    void PreviewPoint(string base64, int x, int y,Pixel[]? path=null)
+    void PreviewPoint(string base64, int x, int y, Pixel[]? path = null)
     {
         using var stream = new MemoryStream(Convert.FromBase64String(base64));
         var bmp = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
@@ -150,27 +159,30 @@ public partial class MainWindow : Window
         {
             var bounds = new Rect(0, 0, bmp.PixelWidth, bmp.PixelHeight);
             dc.DrawImage(bmp, bounds);
-            if(x>=0){
-            dc.PushClip(new RectangleGeometry(bounds));
-            if(path!=null)for(int j=1;j<path.Length;j++){
-                Point P(Pixel p)=>new(bounds.Width*p.X/1000,bounds.Height*p.Y/1000);
-                dc.DrawLine(new Pen(Brushes.OrangeRed,5),P(path[j-1]),P(path[j]));
+            if (x >= 0)
+            {
+                dc.PushClip(new RectangleGeometry(bounds));
+                if (path != null) for (int j = 1; j < path.Length; j++)
+                {
+                    Point P(Pixel p) => new(bounds.Width * p.X / 1000, bounds.Height * p.Y / 1000);
+                    dc.DrawLine(new Pen(Brushes.OrangeRed, 5), P(path[j - 1]), P(path[j]));
+                }
+                var center = new Point(bounds.Width * x / 1000, bounds.Height * y / 1000);
+                dc.DrawEllipse(null, new Pen(Brushes.White, 9), center, 17, 17);
+                dc.DrawEllipse(null, new Pen(Brushes.Red, 5), center, 17, 17);
+                dc.DrawEllipse(Brushes.Red, null, center, 3, 3);
+                dc.Pop();
             }
-            var center = new Point(bounds.Width * x / 1000, bounds.Height * y / 1000);
-            dc.DrawEllipse(null, new Pen(Brushes.White, 9), center, 17, 17);
-            dc.DrawEllipse(null, new Pen(Brushes.Red, 5), center, 17, 17);
-            dc.DrawEllipse(Brushes.Red, null, center, 3, 3);
-            dc.Pop();}
         }
-        Tree.Visibility=Visibility.Collapsed;ClickPreview.Source = new DrawingImage(group);
+        Tree.Visibility = Visibility.Collapsed; ClickPreview.Source = new DrawingImage(group);
         ClickPreview.Visibility = Visibility.Visible;
     }
     async Task<bool> Confirm(WindowRef current, Step s, Control? target, string? image)
     {
         if (running?.IsCancellationRequested != false) return false;
         pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        Details.Text = $"{current}\n{s.Action} · {target?.Name} {s.Text}" + (s.X>=0 ? $" ({s.X}, {s.Y})" : "") + "\n" + s.Reason;
-        if(s.X>=0&&image!=null)PreviewPoint(image,s.X,s.Y,s.Path);
+        Details.Text = $"{current}\n{s.Action} · {target?.Name} {s.Text}" + (s.X >= 0 ? $" ({s.X}, {s.Y})" : "") + "\n" + s.Reason;
+        if (s.X >= 0 && image != null) PreviewPoint(image, s.X, s.Y, s.Path);
         Approval.Visibility = Visibility.Visible; Activate();
         try { return await pending.Task; }
         finally { Approval.Visibility = Visibility.Collapsed; Details.Clear(); pending = null; }
@@ -181,21 +193,22 @@ public partial class MainWindow : Window
     {
         if (running != null) return;
         if (Targets.SelectedItem is not WindowRef target) { Report("Choose an open, non-minimized window."); return; }
-        int mode=Provider.SelectedIndex;
-        if(!preview&&mode!=2&&string.IsNullOrWhiteSpace(mode==0?Secret.Password:OpenSecret.Password)){Settings.IsExpanded=true;Report("Enter the selected provider’s key first.");return;}
-        if(!preview&&mode==1){
-            if(Vision.IsChecked!=true){Report("Check Send window images to use OpenAI.");return;}
-            if(MessageBox.Show(this,"This run sends screenshots to the paid OpenAI API and uses server-side response history. Continue?","OpenAI computer use",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        int mode = Provider.SelectedIndex;
+        if (!preview && mode != 2 && string.IsNullOrWhiteSpace(mode == 0 ? Secret.Password : OpenSecret.Password)) { Settings.IsExpanded = true; Report("Enter the selected provider’s key first."); return; }
+        if (!preview && mode == 1)
+        {
+            if (Vision.IsChecked != true) { Report("Check Send window images to use OpenAI."); return; }
+            if (MessageBox.Show(this, "This run sends screenshots to the paid OpenAI API and uses server-side response history. Continue?", "OpenAI computer use", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         }
         using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
-        running=cts;Pause.IsEnabled=!preview;Stop.IsEnabled=true;Editor.IsEnabled=TaskCard.IsEnabled=false;Log.Clear();
+        running = cts; Pause.IsEnabled = !preview; Stop.IsEnabled = true; Editor.IsEnabled = TaskCard.IsEnabled = false; Log.Clear();
         Status.Text = preview ? "Local inspection" : "Running · " + (hotkey ? "Ctrl + Alt + F8 to stop" : "Use Stop to cancel");
         using var registration = cts.Token.Register(() => pending?.TrySetCanceled());
         try
         {
             var approved = new[] { target }.Concat(Extra.SelectedItems.Cast<WindowRef>()).Distinct().ToArray();
             if (approved.Length > 5) { Report("Choose at most five windows."); return; }
-            var desktop = new Workspace(approved.Select(w => (w.Title, (IDesktop)new Desktop(w, Vision.IsChecked == true, (step, control, image) => Confirm(w, step, control, image)))).ToArray(), Report,Render);
+            var desktop = new Workspace(approved.Select(w => (w.Title, (IDesktop)new Desktop(w, Vision.IsChecked == true, (step, control, image) => Confirm(w, step, control, image)))).ToArray(), Report, Render);
             if (preview)
             {
                 var view = await desktop.Inspect(cts.Token);
@@ -204,17 +217,18 @@ public partial class MainWindow : Window
             }
             else
             {
-                var job = new Job(Goal.Text, Include.IsChecked == true ? Facts.Text : "", (int)Budget.SelectedItem, Auto.IsChecked == true);
-                IPlanner planner = mode switch{
-                    0=>new Gemini(Http,Secret.Password.Trim(),Model.Text.Trim()),
-                    1=>new OpenAiComputer(Http,OpenSecret.Password.Trim(),OpenModel.Text.Trim()),
-                    _=>new LocalForm()
+                var job = new Job(Goal.Text, Include.IsChecked == true ? Facts.Text : "", (int)Budget.SelectedItem, Auto.IsChecked == true, Expected.Text.Trim());
+                IPlanner planner = mode switch
+                {
+                    0 => new Gemini(Http, Secret.Password.Trim(), Model.Text.Trim()),
+                    1 => new OpenAiComputer(Http, OpenSecret.Password.Trim(), OpenModel.Text.Trim()),
+                    _ => new LocalForm()
                 };
-                Report(await Agent.Run(job, desktop, planner, Report, cts.Token,Checkpoint));
+                Report(await Agent.Run(job, desktop, planner, Report, cts.Token, Checkpoint));
             }
         }
         catch (OperationCanceledException) { Report("Run stopped or timed out."); }
-        catch (Exception ex) { Report(ex is InvalidOperationException or InvalidDataException or HttpRequestException or ArgumentException ? ex.Message : "Stopped safely. Check the window, key and network."); }
-        finally { running=null;pauseGate=null;Pause.IsEnabled=false;Pause.Content="Pause";Allow.IsEnabled=true;Stop.IsEnabled = false; Editor.IsEnabled = TaskCard.IsEnabled=true; Status.Text = "Idle · review the result"; }
+        catch (Exception ex) { Report(ex is StaleView or InvalidOperationException or InvalidDataException or HttpRequestException or ArgumentException ? ex.Message : "Stopped safely. Check the window, key and network."); }
+        finally { running = null; pauseGate = null; Pause.IsEnabled = false; Pause.Content = "Pause"; Allow.IsEnabled = true; Stop.IsEnabled = false; Editor.IsEnabled = TaskCard.IsEnabled = true; Status.Text = "Idle · review the result"; }
     }
 }

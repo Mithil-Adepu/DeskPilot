@@ -69,6 +69,8 @@
      <CheckBox Name="Vision">Send window images</CheckBox>
      <CheckBox Name="Auto">Auto-fill empty fields</CheckBox>
      <CheckBox Name="Include">Include saved context</CheckBox>
+     <TextBlock Style="{StaticResource label}">Stop when this text appears</TextBlock>
+     <TextBox Name="Expected" AutomationProperties.Name="Expected static text" MaxLength="120" ToolTip="Optional · matched locally against visible static text"/>
      <Separator Margin="0,12,0,12"/>
      <Expander Header="Connections and context" Name="Settings">
       <StackPanel>

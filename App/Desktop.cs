@@ -51,7 +51,7 @@ internal static class Win
         }, 0);
         return result.ToArray();
     }
-    internal static string Snapshot(nint hwnd, Box box) => Snapshot(hwnd,box,out _,out _);
+    internal static string Snapshot(nint hwnd, Box box) => Snapshot(hwnd, box, out _, out _);
     internal static string Snapshot(nint hwnd, Box box, out int width, out int height)
     {
         int w = box.Right - box.Left, h = box.Bottom - box.Top;
@@ -66,7 +66,7 @@ internal static class Win
             SelectObject(buffer, old);
             var scale = Math.Min(1, 1120.0 / Math.Max(w, h));
             var source = Imaging.CreateBitmapSourceFromHBitmap(bmp, 0, Int32Rect.Empty, BitmapSizeOptions.FromWidthAndHeight(Math.Max(1, (int)(w * scale)), Math.Max(1, (int)(h * scale))));
-            width=source.PixelWidth; height=source.PixelHeight;
+            width = source.PixelWidth; height = source.PixelHeight;
             var encoder = new JpegBitmapEncoder { QualityLevel = 72 };
             encoder.Frames.Add(BitmapFrame.Create(source));
             using var ms = new MemoryStream();
@@ -111,16 +111,20 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Step, Control?, 
                 if (!info.IsOffscreen && info.IsEnabled && role is not ("Pane" or "Group" or "Custom" or "Window"))
                 {
                     string name = info.Name ?? "";
+                    string? state = null;
+                    if (role == "CheckBox" && item.TryGetCurrentPattern(TogglePattern.Pattern, out var check)) state = ((TogglePattern)check).Current.ToggleState.ToString();
+                    if (role is "ListItem" or "RadioButton" or "TabItem" && item.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var selected)) state = ((SelectionItemPattern)selected).Current.IsSelected ? "selected" : "not selected";
                     bool empty = false;
                     if (role == "Edit" && item.TryGetCurrentPattern(ValuePattern.Pattern, out var raw))
                     {
                         var val = ((ValuePattern)raw).Current;
                         empty = !val.IsReadOnly && val.Value.Length == 0;
+                        state = val.IsReadOnly ? "read only" : empty ? "empty" : "filled";
                     }
                     if (name.Length > 0 || role == "Edit")
                     {
                         int id = elements.Count + 1;
-                        elements[id] = (item, new(id, role, name[..Math.Min(130, name.Length)], empty));
+                        elements[id] = (item, new(id, role, name[..Math.Min(130, name.Length)], empty, state));
                     }
                 }
                 Walk(item, depth + 1);
@@ -128,9 +132,9 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Step, Control?, 
         }
         Walk(root, 0);
         token.ThrowIfCancellationRequested();
-        int width=0,height=0;
-        image = vision ? Win.Snapshot(hwnd, bounds,out width,out height) : null;
-        return new View(title, elements.Values.Select(e => e.Data).ToArray(), image,Width:width,Height:height);
+        int width = 0, height = 0;
+        image = vision ? Win.Snapshot(hwnd, bounds, out width, out height) : null;
+        return new View(title, elements.Values.Select(e => e.Data).ToArray(), image, Width: width, Height: height);
     }, token);
 
     public Task<bool> Approve(Step step, Control? target, CancellationToken token) => approve(step, target, image);
@@ -145,15 +149,16 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Step, Control?, 
             if (Win.GetForegroundWindow() != hwnd || AutomationElement.FromHandle(hwnd).Current.Name != title || !Win.GetWindowRect(hwnd, out var b) || !b.Equals(bounds))
                 throw new InvalidOperationException("Focus or layout changed. Run again.");
             token.ThrowIfCancellationRequested();
-            if(s.Action is "key" or "type"){Input.Keyboard(hwnd,s,token);return;}
-            if(s.Action is "point" or "scroll" or "right" or "move" or "double" or "drag"){
-                Input.Mouse(hwnd,b,s,image,token);
+            if (s.Action is "key" or "type") { Input.Keyboard(hwnd, s, token); return; }
+            if (s.Action is "point" or "scroll" or "right" or "move" or "double" or "drag")
+            {
+                Input.Mouse(hwnd, b, s, image, token);
                 return;
             }
             var (item, data) = elements[s.Id];
             var info = item.Current;
             if (info.IsPassword || !info.IsEnabled || info.IsOffscreen || !info.Name.StartsWith(data.Name, StringComparison.Ordinal))
-                throw new InvalidOperationException("Control changed. Inspect again.");
+                throw new StaleView("Control changed. Inspect again.");
             if (s.Action == "set")
             {
                 if (!item.TryGetCurrentPattern(ValuePattern.Pattern, out var pattern))
@@ -162,11 +167,11 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Step, Control?, 
                 if (vp.Current.IsReadOnly || data.EmptyEditable && vp.Current.Value.Length > 0) throw new InvalidOperationException("Field changed.");
                 token.ThrowIfCancellationRequested();
                 vp.SetValue(s.Text);
-                if(vp.Current.Value!=s.Text)throw new InvalidOperationException("Application changed the entered value. Check the field.");
+                if (vp.Current.Value != s.Text) throw new InvalidOperationException("Application changed the entered value. Check the field.");
                 return;
             }
             var point = item.GetClickablePoint();
-            Input.Mouse(hwnd,b,s,image,token,point);
+            Input.Mouse(hwnd, b, s, image, token, point);
         }, token);
     }
 }

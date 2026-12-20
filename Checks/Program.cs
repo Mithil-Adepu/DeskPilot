@@ -1,4 +1,5 @@
 using DeskPilot;
+await Verification.Test();
 await ComputerChecks.Run();
 var v = new View("Notes", [new Control(1, "Edit", "Name", true), new Control(2, "Button", "Save", false)]);
 void Check(bool ok) { if (!ok) throw new Exception("Check failed"); }

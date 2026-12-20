@@ -4,13 +4,14 @@ using System.Text.RegularExpressions;
 
 namespace DeskPilot;
 
-public record Control(int Id, string Role, string Name, bool EmptyEditable);
+public record Control(int Id, string Role, string Name, bool EmptyEditable, string? State = null);
 public record WindowOption(int Id, string Title);
-public record View(string Window, Control[] Controls, string? Image = null, WindowOption[]? Windows = null, int ActiveId = 1,int Width=0,int Height=0);
-public record Pixel(int X,int Y);
-public record Turn(Step[] Steps,int Tokens=0);
-public record Step(string Action, string Reason, int Id = 0, string Text = "", int X = -1, int Y = -1, Pixel[]? Path=null,int Distance=360);
-public record Job(string Goal, string Context, int Budget, bool AutoFill);
+public record View(string Window, Control[] Controls, string? Image = null, WindowOption[]? Windows = null, int ActiveId = 1, int Width = 0, int Height = 0);
+public record Pixel(int X, int Y);
+public record Turn(Step[] Steps, int Tokens = 0);
+public record Step(string Action, string Reason, int Id = 0, string Text = "", int X = -1, int Y = -1, Pixel[]? Path = null, int Distance = 360);
+public record Job(string Goal, string Context, int Budget, bool AutoFill, string Expected = "");
+public sealed class StaleView(string message) : Exception(message);
 public interface IDesktop
 {
     Task<View> Inspect(CancellationToken token);
@@ -19,16 +20,16 @@ public interface IDesktop
 }
 public interface IPlanner
 {
-    bool UsesComputer=>false;
-    Task<Step> Plan(Job job,View view,List<string> history,CancellationToken token)=>throw new NotSupportedException();
-    async Task<Turn> Next(Job job,View view,List<string> history,CancellationToken token)=>new([await Plan(job,view,history,token)]);
+
+    Task<Step> Plan(Job job, View view, List<string> history, CancellationToken token) => throw new NotSupportedException();
+    async Task<Turn> Next(Job job, View view, List<string> history, CancellationToken token) => new([await Plan(job, view, history, token)]);
 }
 public static class Agent
 {
-    static bool Valid(int x,int y)=>x is >=0 and <=999 && y is >=0 and <=999;
+    static bool Valid(int x, int y) => x is >= 0 and <= 999 && y is >= 0 and <= 999;
     public static bool RequiresApproval(Step s, View v, bool autoFill)
     {
-        if (string.IsNullOrWhiteSpace(s.Reason) || s.Reason.Length > (s.Action=="done"?2500:400) || s.Text is null || s.Text.Length > 4000)
+        if (string.IsNullOrWhiteSpace(s.Reason) || s.Reason.Length > (s.Action == "done" ? 2500 : 400) || s.Text is null || s.Text.Length > 4000)
             throw new InvalidDataException("Invalid step data.");
         var target = v.Controls.SingleOrDefault(c => c.Id == s.Id);
         switch (s.Action)
@@ -38,10 +39,10 @@ public static class Agent
                 return !(autoFill && target.EmptyEditable && s.Text.All(c => !char.IsControl(c)));
             case "switch" when v.Windows?.Any(w => w.Id == s.Id && w.Id != v.ActiveId) == true:
             case "click" when target != null:
-            case "type" when s.Text.Length>0 && s.Text.All(c=>!char.IsControl(c)):
-            case "scroll" when s.Text is "up" or "down" && s.Distance is >=1 and <=1200 && ((s.X,s.Y)==(-1,-1)||v.Image!=null&&Valid(s.X,s.Y)):
-            case "drag" when v.Image!=null && s.Path is {Length:>=2 and <=128} && s.Path.All(p=>p!=null&&Valid(p.X,p.Y)) && s.Path[0]==new Pixel(s.X,s.Y):
-            case "move" or "double" or "right" when v.Image!=null && Valid(s.X,s.Y):
+            case "type" when s.Text.Length > 0 && s.Text.All(c => !char.IsControl(c)):
+            case "scroll" when s.Text is "up" or "down" && s.Distance is >= 1 and <= 1200 && ((s.X, s.Y) == (-1, -1) || v.Image != null && Valid(s.X, s.Y)):
+            case "drag" when v.Image != null && s.Path is { Length: >= 2 and <= 128 } && s.Path.All(p => p != null && Valid(p.X, p.Y)) && s.Path[0] == new Pixel(s.X, s.Y):
+            case "move" or "double" or "right" when v.Image != null && Valid(s.X, s.Y):
             case "point" when v.Image != null && s.X is >= 0 and <= 999 && s.Y is >= 0 and <= 999:
             case "key" when s.Text is "Tab" or "ShiftTab" or "Down" or "Up" or "Escape" or "Enter" or "Left" or "Right" or "Home" or "End" or "PageUp" or "PageDown" or "Space" or "SelectAll" or "Find":
                 return true;
@@ -49,62 +50,96 @@ public static class Agent
         }
     }
 
-    public static async Task<string> Run(Job job,IDesktop desktop,IPlanner planner,Action<string> report,CancellationToken token,Func<CancellationToken,Task>? checkpoint=null)
+    public static async Task<string> Run(Job job, IDesktop desktop, IPlanner planner, Action<string> report, CancellationToken token, Func<CancellationToken, Task>? checkpoint = null)
     {
-        if(job.Budget is <1 or >40 || string.IsNullOrWhiteSpace(job.Goal))throw new ArgumentException("Enter a goal and a budget of 1–40 requests.");
-        var history=new List<string>();
-        string last="";
-        int repeats=0,total=0,actions=0;
-        async Task Checkpoint(){
+        if (job.Budget is < 1 or > 40 || string.IsNullOrWhiteSpace(job.Goal)) throw new ArgumentException("Enter a goal and a budget of 1–40 requests.");
+        var history = new List<string>();
+        string last = "";
+        int repeats = 0, total = 0, actions = 0, replans = 0;
+        bool Found(View state) => job.Expected.Length > 0 && state.Controls.Any(c =>
+            c.Role is "Text" or "StatusBar" or "Heading" && c.Name.Contains(job.Expected, StringComparison.OrdinalIgnoreCase));
+        string Evidence() => $"Observed “{job.Expected}” in visible text · {actions} actions · {total} reported tokens";
+        View? previous = null;
+        void Remember(string entry) { history.Add(entry); if (history.Count > 10) history.RemoveAt(0); }
+        async Task Checkpoint()
+        {
             token.ThrowIfCancellationRequested();
-            if(checkpoint!=null)await checkpoint(token);
+            if (checkpoint != null) await checkpoint(token);
             token.ThrowIfCancellationRequested();
         }
-        for(int i=1;i<=job.Budget;i++){
+        for (int i = 1; i <= job.Budget; i++)
+        {
             await Checkpoint();
             report($"Request {i}/{job.Budget} · {actions} actions · {total} reported tokens");
-            var view=await desktop.Inspect(token);
-            await Checkpoint();
-            var turn=await planner.Next(job,view,history,token);
-            total+=turn.Tokens;
-            await Checkpoint();
-            if(turn.Steps.Length is <1 or >12)throw new InvalidDataException("Empty or oversized action group.");
-            // Reject the whole group before applying anything if any action is malformed.
-            foreach(var step in turn.Steps){
-                if(turn.Steps.Length>1 && step.Action is "done" or "help" or "switch")throw new InvalidDataException("Incompatible grouped steps.");
-                RequiresApproval(step,view,job.AutoFill);
+            var view = await desktop.Inspect(token);
+            if (Found(view)) return Evidence();
+            if (previous != null)
+            {
+                var change = previous.Window != view.Window ? "Window title changed" :
+                    previous.Controls.SequenceEqual(view.Controls) ? "No accessible control change detected; check before repeating" :
+                    $"Updated interface · {view.Controls.Except(previous.Controls).Count()} new or changed controls";
+                report(change); Remember(change);
             }
-            var signature=JsonSerializer.Serialize(new {view.ActiveId,view.Window,steps=turn.Steps.Select(s=>s with {Reason=""})});
-            repeats=signature==last?repeats+1:0;
-            last=signature;
-            if(repeats>=2)return "Paused after two repeated requests. Check the window.";
-            for(int j=0;j<turn.Steps.Length;j++){
+            previous = view;
+            await Checkpoint();
+            var turn = await planner.Next(job, view, history, token);
+            total += turn.Tokens;
+            await Checkpoint();
+            if (turn.Steps.Length is < 1 or > 12) throw new InvalidDataException("Empty or oversized action group.");
+            // Reject the whole group before applying anything if any action is malformed.
+            foreach (var step in turn.Steps)
+            {
+                if (turn.Steps.Length > 1 && step.Action is "done" or "help" or "switch") throw new InvalidDataException("Incompatible grouped steps.");
+                RequiresApproval(step, view, job.AutoFill);
+            }
+            var signature = JsonSerializer.Serialize(new { view.ActiveId, view.Window, steps = turn.Steps.Select(s => s with { Reason = "" }) });
+            repeats = signature == last ? repeats + 1 : 0;
+            last = signature;
+            if (repeats >= 2) return "Paused after two repeated requests. Check the window.";
+            for (int j = 0; j < turn.Steps.Length; j++)
+            {
                 await Checkpoint();
-                var s=turn.Steps[j];
-                if(s.Action is "done" or "help"){
+                var s = turn.Steps[j];
+                if (s.Action is "done" or "help")
+                {
                     report($"{actions} actions · {i} requests · {total} reported tokens");
-                    return (s.Action=="done"?"Model result · ":"Your input needed · ")+s.Reason;
+                    if (s.Action == "done" && job.Expected.Length > 0) return "Unverified · expected visible text was missing. " + s.Reason;
+                    return (s.Action == "help" ? "Your input needed · " : planner is LocalForm ? "Local result · " : "Model result · ") + s.Reason;
                 }
-                if(s.Action=="observe")continue;
-                if(j>0){
-                    var fresh=await desktop.Inspect(token);
-                    if(view.Width!=fresh.Width||view.Height!=fresh.Height||view.ActiveId!=fresh.ActiveId||view.Window!=fresh.Window)
+                if (s.Action == "observe") continue;
+                if (j > 0)
+                {
+                    var fresh = await desktop.Inspect(token);
+                    if (Found(fresh)) return Evidence();
+                    if (view.Width != fresh.Width || view.Height != fresh.Height || view.ActiveId != fresh.ActiveId || view.Window != fresh.Window)
                         return "Window changed during a group. Check the new view.";
-                    if(s.Action=="set" && view.Controls.FirstOrDefault(c=>c.Id==s.Id)!=fresh.Controls.FirstOrDefault(c=>c.Id==s.Id))
+                    if (s.Action == "set" && view.Controls.FirstOrDefault(c => c.Id == s.Id) is { } oldField &&
+                        !fresh.Controls.Any(c => c == oldField))
                         return "Field changed while filling. Review the remaining entries.";
-                    view=fresh;
+                    view = fresh;
                 }
-                bool ask=RequiresApproval(s,view,job.AutoFill);
-                var target=view.Controls.FirstOrDefault(c=>c.Id==s.Id);
-                report($"{j+1}/{turn.Steps.Length} · {s.Action} · {s.Reason}");
-                if(ask && !await desktop.Approve(s,target,token))return "Stopped before the proposed action.";
+                bool ask = RequiresApproval(s, view, job.AutoFill);
+                var target = view.Controls.FirstOrDefault(c => c.Id == s.Id);
+                report($"{j + 1}/{turn.Steps.Length} · {s.Action} · {s.Reason}");
+                if (ask && !await desktop.Approve(s, target, token)) return "Stopped before the proposed action.";
                 await Checkpoint();
-                if(s.Action!="wait"){await desktop.Execute(s,token); actions++;}
-                history.Add($"{s.Action} {target?.Name} · {s.Reason}");
-                if(history.Count>10)history.RemoveAt(0);
-                await Task.Delay(s.Action=="wait"?1200:300,token);
+                try
+                {
+                    if (s.Action != "wait") { await desktop.Execute(s, token); actions++; }
+                }
+                catch (StaleView ex) when (planner is Gemini && replans < 2)
+                {
+                    replans++;
+                    report("Target changed before input. Inspecting again.");
+                    Remember("Action was not applied. Replan using the new state. " + ex.Message);
+                    break;
+                }
+                Remember($"{s.Action} {target?.Name} · {s.Reason}");
+                await Task.Delay(s.Action == "wait" ? 1200 : 300, token);
             }
         }
+        await Checkpoint();
+        if (Found(await desktop.Inspect(token))) return Evidence();
         return $"Request limit reached · {actions} actions · {total} reported tokens. Inspect the result.";
     }
 }
@@ -129,7 +164,7 @@ public sealed class Gemini(HttpClient http, string key, string model) : IPlanner
     {
         if (!Regex.IsMatch(model, @"^gemini-[a-z0-9.-]+$") || string.IsNullOrWhiteSpace(key))
             throw new ArgumentException("Provide a Gemini key and model.");
-        var payload = JsonSerializer.Serialize(new { job.Goal, job.Context, view.Window, view.Windows, view.ActiveId, view.Controls, history });
+        var payload = JsonSerializer.Serialize(new { job.Goal, job.Context, job.Expected, view.Window, view.Windows, view.ActiveId, view.Controls, history });
         var parts = new List<object> { new { text = payload } };
         if (view.Image != null) parts.Add(new { inlineData = new { mimeType = "image/jpeg", data = view.Image } });
         using var request = new HttpRequestMessage(HttpMethod.Post, $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent");
@@ -144,16 +179,18 @@ public sealed class Gemini(HttpClient http, string key, string model) : IPlanner
         if (!response.IsSuccessStatusCode) throw new HttpRequestException(response.StatusCode == System.Net.HttpStatusCode.TooManyRequests ? "Gemini quota reached. Try later." : $"Gemini returned {(int)response.StatusCode}. Check your key and model.");
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
         var text = doc.RootElement.GetProperty("candidates")[0].GetProperty("content").GetProperty("parts").EnumerateArray().Last().GetProperty("text").GetString();
-        var options=new JsonSerializerOptions{PropertyNameCaseInsensitive=true};
-        using var payloadDoc=JsonDocument.Parse(text!);
-        var root=payloadDoc.RootElement;
+        var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        using var payloadDoc = JsonDocument.Parse(text!);
+        var root = payloadDoc.RootElement;
         Step[] steps;
-        if(root.ValueKind==JsonValueKind.Array){
-            steps=root.Deserialize<Step[]>(options)!;
-            if(steps.Length>8||steps.Any(s=>s==null||s.Action!="set"||!view.Controls.Any(c=>c.Id==s.Id&&c.EmptyEditable))||steps.Select(s=>s.Id).Distinct().Count()!=steps.Length)
+        if (root.ValueKind == JsonValueKind.Array)
+        {
+            steps = root.Deserialize<Step[]>(options)!;
+            if (steps.Length > 8 || steps.Any(s => s == null || s.Action != "set" || !view.Controls.Any(c => c.Id == s.Id && c.EmptyEditable)) || steps.Select(s => s.Id).Distinct().Count() != steps.Length)
                 throw new InvalidDataException("Only independent empty fields can be grouped.");
-        }else steps=[root.Deserialize<Step>(options)??throw new InvalidDataException("No step returned.")];
-        int usage=doc.RootElement.TryGetProperty("usageMetadata",out var meta)&&meta.TryGetProperty("totalTokenCount",out var count)?count.GetInt32():0;
-        return new(steps,usage);
+        }
+        else steps = [root.Deserialize<Step>(options) ?? throw new InvalidDataException("No step returned.")];
+        int usage = doc.RootElement.TryGetProperty("usageMetadata", out var meta) && meta.TryGetProperty("totalTokenCount", out var count) ? count.GetInt32() : 0;
+        return new(steps, usage);
     }
 }

@@ -1,4 +1,5 @@
 namespace DeskPilot;
+
 static class Program
 {
     [STAThread]
