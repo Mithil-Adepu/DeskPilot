@@ -68,7 +68,7 @@ public static class Agent
             case "scroll" when s.Text is "up" or "down" && s.Distance is >= 1 and <= 1200 && ((s.X, s.Y) == (-1, -1) || v.Image != null && Valid(s.X, s.Y)):
             case "drag" when v.Image != null && s.Path is { Length: >= 2 and <= 128 } && s.Path.All(p => p != null && Valid(p.X, p.Y)) && s.Path[0] == new Pixel(s.X, s.Y):
             case "move" or "double" or "right" when v.Image != null && Valid(s.X, s.Y):
-            case "point" when v.Image != null && s.X is >= 0 and <= 999 && s.Y is >= 0 and <= 999:
+            case "point" when v.Image != null && s.X is >= 0 and <= 999 && s.Y is >= 0 and <= 999: return true;
             case "key" when v.Browser && s.Text=="Find": throw new InvalidDataException("Use page text or scroll. Browser search moves focus outside the page.");
             case "key" when v.Browser && s.Text is "NextTab" or "PreviousTab": return true;
             case "key" when s.Text is "Tab" or "ShiftTab" or "Down" or "Up" or "Escape" or "Enter" or "Left" or "Right" or "Home" or "End" or "PageUp" or "PageDown" or "Space" or "SelectAll" or "Find":
