@@ -1,0 +1,19 @@
+<!doctype html><meta charset=utf-8><title>DeskPilot QA hiring</title>
+<style>body{font:16px system-ui;margin:2em}fieldset{display:grid;grid-template-columns:1fr 1fr;gap:14px}button,input,select,textarea{font:inherit;padding:4px}button{margin:12px}input:invalid{border:2px solid #b77}</style>
+<h2>Local developer application</h2><p>Offline simulation. No upload or submission.</p>
+<fieldset id=p1><legend>Profile</legend>
+<label>First name<input id=first required autocomplete=off></label>
+<label>Email *<input id=email type=email required></label>
+<label>Phone<input type=tel id=phone></label>
+<label>Location<select id=loc required><option></option><option>Bangalore</option><option>Delhi</option></select></label>
+<label>Skill<input id=skill list=skills></label><datalist id=skills><option>JavaScript<option>TypeScript</datalist>
+<label>Remote<input type=radio name=mode></label><label>Office<input type=radio name=mode></label>
+<label>Experience<input type=checkbox onchange="historyBox.hidden=!this.checked"></label>
+<label id=historyBox hidden>Employer<input id=employer></label>
+<label>Start date<input type=date></label><label>Why this role?<textarea id=why></textarea></label>
+<label>Resume<input type=file accept=".txt"></label></fieldset>
+<fieldset id=p2 style="display:none"><legend>Education</legend><label>School<input></label><label>City<input></label><label>City<input></label><label>Graduation<input type=date></label></fieldset>
+<button onclick="next()">Next</button><button onclick="location.reload()">Reset</button><p role=status id=result></p>
+<script>
+function next(){if(p1.style.display!='none'){if(![...document.querySelectorAll(':required')].every(a=>a.validity.valid)){result.textContent='Check name, email and location';return}p1.style.display='none';p2.style.display='grid';result.textContent='Education'}else{p2.style.display='none';result.textContent='Review only · '+[...document.querySelectorAll('input,textarea,select')].map(a=>a.type=='file'?(a.files[0]?.name||'No resume'):a.matches('[type=checkbox],[type=radio]')?a.checked:a.value).join(' / ')}}
+</script>

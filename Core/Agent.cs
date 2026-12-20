@@ -9,6 +9,7 @@ public record Control(int Id, string Role, string Name, bool EmptyEditable, stri
 {
     [System.Text.Json.Serialization.JsonIgnore] public string? Identity { get; init; }
     [System.Text.Json.Serialization.JsonIgnore] public string? LocalValue { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public string[] Options { get; init; } = Array.Empty<string>();
 }
 public record WindowOption(int Id, string Title);
 public record View(string Window, Control[] Controls, string? Image = null, WindowOption[]? Windows = null, int ActiveId = 1, int Width = 0, int Height = 0, bool Truncated = false);
@@ -42,6 +43,7 @@ public static class Agent
             case "done": case "help": case "wait": case "observe": return false;
             case "set" when target?.Role == "Edit" && s.Text.Length > 0:
                 return !(autoFill && !v.Truncated && target.EmptyEditable && s.Text.All(c => !char.IsControl(c)));
+            case "choose" when target?.Role is "RadioButton" or "CheckBox" or "ComboBox" && !string.IsNullOrWhiteSpace(s.Text): return true;
             case "switch" when v.Windows?.Any(w => w.Id == s.Id && w.Id != v.ActiveId) == true:
             case "click" when target != null:
             case "type" when s.Text.Length > 0 && s.Text.All(c => !char.IsControl(c)):
@@ -103,6 +105,7 @@ public static class Agent
             foreach (var step in turn.Steps)
             {
                 if (turn.Steps.Length > 1 && step.Action is "done" or "help" or "switch") throw new InvalidDataException("Incompatible grouped steps.");
+                if(step.Action=="choose" && (local==null || turn.Steps.Length!=1))throw new InvalidDataException("Selections require individual local review.");
                 RequiresApproval(step, view, job.AutoFill);
             }
             var signature = JsonSerializer.Serialize(new { view.ActiveId, view.Window, steps = turn.Steps.Select(s => s with { Reason = "" }) });
@@ -168,12 +171,12 @@ public static class Agent
                         report($"Attempt {attempts} · {s.Action} · {(ask?"reviewed":"automatic")}");
                         await desktop.Execute(s, token);
                         actions++;
-                        if(s.Action=="set")
+                        if(s.Action is "set" or "choose")
                         {
                             verified++;
                             local?.Record(s,FieldResult.Verified);
                         }
-                        report($"{(s.Action=="set"?"Verified field":"Dispatched")} · {clock.ElapsedMilliseconds-start} ms");
+                        report($"{(s.Action is "set" or "choose"?"Verified field":"Dispatched")} · {clock.ElapsedMilliseconds-start} ms");
                     }
                 }
                 catch(Unconfirmed)

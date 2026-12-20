@@ -1,4 +1,5 @@
 using DeskPilot;
+await Hiring.Run();
 await Regression.Run();
 await Reliability.Run();
 await MultiWindow.Test();

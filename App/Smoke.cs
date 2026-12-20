@@ -14,7 +14,7 @@ internal static class Smoke
         var field = new TextBox { Margin = new Thickness(16), Height = 42 };
         System.Windows.Automation.AutomationProperties.SetName(field, "Practice input");
         var target = new Window { Title = "DeskPilot local test", Width = 420, Height = 180, Content = field };
-        var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(38));
         target.ContentRendered += async (_, _) =>
         {
             try
@@ -57,6 +57,26 @@ internal static class Smoke
                 var result = await Agent.Run(new Job("Replace the sample", "", 3, false), workspace, planner, _ => { }, timeout.Token);
                 if (field.Text != "Computer 83" || handler.Requests != 2 || expected.Count != 0 || !result.Contains("Computer 83 visible"))
                     throw new InvalidOperationException("Computer loop failed: " + result);
+                var first = new TextBox();
+                var city = new TextBox();
+                System.Windows.Automation.AutomationProperties.SetName(first,"First name");
+                System.Windows.Automation.AutomationProperties.SetName(city,"City");
+                target.Content=new StackPanel {Children={first,city}};
+                await Task.Delay(180,timeout.Token);
+                foreach(var auto in new[]{false,true})
+                for(int trial=0;trial<3;trial++)
+                {
+                    first.Clear(); city.Clear();
+                    await Task.Delay(100,timeout.Token);
+                    int reviews=0;
+                    var pair=new Desktop(new(native,target.Title,(uint)Environment.ProcessId),false,(group,_)=>{
+                        reviews++;
+                        return Task.FromResult(new Decision(group.Length==2));
+                    });
+                    var actual=await Agent.Run(new Job("First name = Mithil\nCity = Bangalore","",5,auto),pair,new LocalForm(),_=>{},timeout.Token);
+                    if(first.Text!="Mithil" || city.Text!="Bangalore" || !actual.Contains("Filled 2 fields locally") || reviews!=(auto?0:1))
+                        throw new InvalidOperationException("WPF pair trial failed.");
+                }
                 app.Shutdown(0);
             }
             catch (Exception ex)

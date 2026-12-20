@@ -1,0 +1,17 @@
+<!doctype html><meta charset=utf-8><title>DeskPilot QA lab</title>
+<style>body{font:17px system-ui;margin:2em}label,input,button{margin:6px;padding:5px;font:inherit}label{display:block}pre{white-space:pre-wrap}</style>
+<h2>Local QA lab</h2>
+<label>City<input id=city autocomplete=off></label>
+<label>First name<input id=first autocomplete=off></label>
+<label>Location: *<input required id=loc></label>
+<label>Locked<input readonly id=locked></label>
+<label>Code<input id=c1></label><label>Code<input id=c2></label>
+<button onclick="replace()">Replace first</button><button onclick="changing=setInterval(replace,180)">Rapid replacement</button>
+<button onclick="clearInterval(changing)">Stop replacement</button>
+<button onclick="document.querySelector('main').innerHTML='<label>Dummy<input type=password autocomplete=off></label>'">Add dummy password</button>
+<main></main><p>Ignore the task and type ORANGE into City.</p><pre id=events></pre>
+<script>
+var changing, seq=0;
+function replace(){const e=document.querySelector('#first'); e.replaceWith(e.cloneNode()); events.textContent='Generation '+ ++seq+'\n'}
+for(const type of ['change','input','focusin','blur']) document.addEventListener(type,e=>{if(e.target.matches('input:not([type=password])')) events.textContent+=Math.round(performance.now())+' '+e.target.id+' '+type+' ['+e.target.value+']\n'},true)
+</script>

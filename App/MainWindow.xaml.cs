@@ -63,7 +63,7 @@ public partial class MainWindow : Window
         Privacy.Text = mode switch
         {
             1 => "Paid API · requires window images. OpenAI receives the task, selected titles and screenshots, and stores response state. Use a clean window.",
-            2 => "No network. Enter one Field name = value per line. Use the exact field names shown by Inspect locally. Only empty fields are filled.",
+            2 => "Offline · one label = value per line. Use Yes for a checkbox or radio. Choices always need review.",
             _ => "Gemini receives your task, selected titles, visible labels and recent actions. Images are optional. Keep sensitive data out of view."
         };
     }
@@ -72,7 +72,7 @@ public partial class MainWindow : Window
         if (pauseGate == null)
         {
             pauseGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            Status.Text = "Pause requested · finishes the current operation";
+            Status.Text = pending==null?"Pause requested · finishes the current operation":"Paused · review suspended";
             Pause.Content = "Resume"; ReviewButtons();
         }
         else
@@ -262,6 +262,7 @@ public partial class MainWindow : Window
     async void Start(bool preview)
     {
         if (running != null) return;
+        Log.Clear();
         if (Targets.SelectedItem is not WindowRef target) { Report("Choose an open, non-minimized window."); return; }
         int mode = Provider.SelectedIndex;
         if (!preview && mode != 2 && string.IsNullOrWhiteSpace(mode == 0 ? Secret.Password : OpenSecret.Password)) { Settings.IsExpanded = true; Report("Enter the selected provider’s key first."); return; }

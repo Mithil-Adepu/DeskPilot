@@ -138,6 +138,19 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
                     if (role == "CheckBox" && item.TryGetCurrentPattern(TogglePattern.Pattern, out var check)) state = ((TogglePattern)check).Current.ToggleState.ToString();
                     if (role is "ListItem" or "RadioButton" or "TabItem" && item.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var selected)) state = ((SelectionItemPattern)selected).Current.IsSelected ? "selected" : "not selected";
                     bool empty = false; string? observed = null;
+                    string[] options=Array.Empty<string>();
+                    if(role=="ComboBox" && item.TryGetCurrentPattern(SelectionPattern.Pattern,out var selection))
+                    {
+                        var selectedItems=((SelectionPattern)selection).Current.GetSelection();
+                        if(selectedItems.Length<=1 && !((SelectionPattern)selection).Current.CanSelectMultiple)
+                        {
+                            observed=selectedItems.FirstOrDefault()?.Current.Name??"";
+                            if(item.TryGetCurrentPattern(ValuePattern.Pattern,out var cv) && ((ValuePattern)cv).Current.Value is { Length: >0 } text)
+                                observed=text;
+                            state=observed.Length==0?"empty":"filled";
+                            if(state=="empty")options=Choices(item).Select(o=>o.Current.Name).ToArray();
+                        }
+                    }
                     if (role == "Edit" && item.TryGetCurrentPattern(ValuePattern.Pattern, out var raw))
                     {
                         var val = ((ValuePattern)raw).Current;
@@ -151,7 +164,7 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
                     {
                         int id = elements.Count + 1;
                         elements[id] = (item, new(id, role, name[..Math.Min(130, name.Length)], empty, state)
-                        { Identity = Scope.Field(item), LocalValue = observed });
+                        { Identity = Scope.Field(item), LocalValue = observed, Options=options });
                     }
                 }
                 Walk(item, depth + 1);
@@ -179,6 +192,9 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
         token.ThrowIfCancellationRequested();
     }
 
+    static AutomationElement[] Choices(AutomationElement item) =>
+        item.FindAll(TreeScope.Children,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.ListItem))
+            .Cast<AutomationElement>().Take(100).ToArray();
     public async Task Execute(Step s, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
@@ -201,6 +217,46 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
                 if (item.Current.IsPassword || item.Current.IsOffscreen || Scope.Field(item) != data.Identity)
                     throw Changed("changed");
                 if (!item.Current.IsEnabled) throw Changed("is disabled");
+                if(s.Action=="choose")
+                {
+                    Guard(token);
+                    Action send;
+                    Func<bool> matches;
+                    if(data.Role=="CheckBox" && item.TryGetCurrentPattern(TogglePattern.Pattern,out var toggle))
+                    {
+                        var check=(TogglePattern)toggle;
+                        if(check.Current.ToggleState!=ToggleState.Off)throw Changed("changed state");
+                        send=check.Toggle;
+                        matches=()=>check.Current.ToggleState==ToggleState.On;
+                    }
+                    else if(data.Role=="RadioButton" && item.TryGetCurrentPattern(SelectionItemPattern.Pattern,out var radio))
+                    {
+                        var option=(SelectionItemPattern)radio;
+                        if(option.Current.IsSelected)throw Changed("is already selected");
+                        send=option.Select;
+                        matches=()=>option.Current.IsSelected;
+                    }
+                    else if(data.Role=="ComboBox" && item.TryGetCurrentPattern(SelectionPattern.Pattern,out var combo))
+                    {
+                        var list=(SelectionPattern)combo;
+                        var options=Choices(item).Where(o=>o.Current.Name==s.Text).ToArray();
+                        if(options.Length!=1 || !options[0].Current.IsEnabled || list.Current.CanSelectMultiple ||
+                            list.Current.GetSelection().Any(o=>o.Current.Name.Length!=0) ||
+                            item.TryGetCurrentPattern(ValuePattern.Pattern,out var val) && ((ValuePattern)val).Current.Value.Length>0 ||
+                            !options[0].TryGetCurrentPattern(SelectionItemPattern.Pattern,out var selection))
+                            throw Changed("no longer offers a unique empty choice");
+                        send=((SelectionItemPattern)selection).Select;
+                        matches=()=>list.Current.GetSelection() is [var entry] && entry.Current.Name==s.Text;
+                    }
+                    else throw Changed("needs manual selection");
+                    Guard(token);
+                    await Settlement.Verify(send,()=>{
+                        Guard(token);
+                        if(Scope.Field(item)!=data.Identity)return Readback.Replaced;
+                        return matches()?Readback.Verified:Readback.Different;
+                    },token);
+                    return;
+                }
                 if (s.Action == "set")
                 {
                     if (!item.TryGetCurrentPattern(ValuePattern.Pattern,out var pattern)) throw Changed("does not support direct editing");
