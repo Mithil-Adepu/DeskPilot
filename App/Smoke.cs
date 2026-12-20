@@ -42,7 +42,17 @@ internal static class Smoke
                 field.Clear();
                 await Task.Delay(160);
                 var offlineResult = await Agent.Run(new Job("Practice input = Offline", "", 3, true), desktop, new LocalForm(), _ => { }, timeout.Token);
-                if (field.Text != "Offline" || !offlineResult.Contains("Filled 1 fields")) throw new InvalidOperationException("Offline loop failed: " + offlineResult);
+                if (field.Text != "Offline" || !offlineResult.Contains("Filled 1 field locally")) throw new InvalidOperationException("Offline loop failed: " + offlineResult);
+                var handler = new SmokeComputer();
+                using var client = new System.Net.Http.HttpClient(handler);
+                var planner = new OpenAiComputer(client, "fixture", "gpt-5.4");
+                var expected = new Queue<string>(["point", "key", "type"]);
+                var fixture = new Desktop(new(native, target.Title, (uint)Environment.ProcessId), true,
+                    (step, _, image) => Task.FromResult(image != null && expected.Dequeue() == step.Action));
+                var workspace = new Workspace([(target.Title, fixture)], _ => { });
+                var result = await Agent.Run(new Job("Replace the sample", "", 3, false), workspace, planner, _ => { }, timeout.Token);
+                if (field.Text != "Computer 83" || handler.Requests != 2 || expected.Count != 0 || !result.Contains("Computer 83 visible"))
+                    throw new InvalidOperationException("Computer loop failed: " + result);
                 app.Shutdown(0);
             }
             catch (Exception ex)

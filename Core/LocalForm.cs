@@ -30,7 +30,7 @@ public sealed class LocalForm : IPlanner
             edits.Add(new Step("set", "Fill " + label, field.Id, value));
             if (edits.Count == 8) break;
         }
-        if (edits.Count == 0) edits.Add(skipped.Count > 0 ? new Step("help", "Review missing, occupied or ambiguous fields · " + string.Join(", ", skipped.Take(4).Select(s => s[..Math.Min(60, s.Length)]))) : new Step("done", $"Filled {attempted.Count} fields locally. Review the page before submitting."));
+        if (edits.Count == 0) edits.Add(skipped.Count > 0 ? new Step("help", "Review missing, occupied or ambiguous fields · " + string.Join(", ", skipped.Take(4).Select(s => s[..Math.Min(60, s.Length)]))) : new Step("done", $"Filled {attempted.Count} {(attempted.Count == 1 ? "field" : "fields")} locally. Review the page before submitting."));
         return Task.FromResult(new Turn(edits.ToArray()));
     }
 }
