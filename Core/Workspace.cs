@@ -11,11 +11,7 @@ public sealed class Workspace((string Title, IDesktop Desktop)[] selected, Actio
         var windows = selected.Select((entry, index) => new WindowOption(index + 1, entry.Title)).ToArray();
         var state = view with { Windows = windows, ActiveId = current + 1 }; observed?.Invoke(state); return state;
     }
-    public Task<bool> Approve(Step step, Control? target, CancellationToken token)
-    {
-        if (step.Action == "switch") target = new Control(step.Id, "Window", selected[step.Id - 1].Title, false);
-        return Active.Approve(step, target, token);
-    }
+    public Task<Decision> Review(Proposal[] proposals, CancellationToken token) => Active.Review(proposals, token);
     public Task Execute(Step step, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();

@@ -15,7 +15,7 @@ public sealed class StaleView(string message) : Exception(message);
 public interface IDesktop
 {
     Task<View> Inspect(CancellationToken token);
-    Task<bool> Approve(Step step, Control? target, CancellationToken token);
+    Task<Decision> Review(Proposal[] proposals, CancellationToken token);
     Task Execute(Step step, CancellationToken token);
 }
 public interface IPlanner
@@ -96,6 +96,7 @@ public static class Agent
             repeats = signature == last ? repeats + 1 : 0;
             last = signature;
             if (repeats >= 2) return "Paused after two repeated requests. Check the window.";
+            int approvedUntil = 0;
             for (int j = 0; j < turn.Steps.Length; j++)
             {
                 await Checkpoint();
@@ -121,7 +122,24 @@ public static class Agent
                 bool ask = RequiresApproval(s, view, job.AutoFill);
                 var target = view.Controls.FirstOrDefault(c => c.Id == s.Id);
                 report($"{j + 1}/{turn.Steps.Length} · {s.Action} · {s.Reason}");
-                if (ask && !await desktop.Approve(s, target, token)) return "Stopped before the proposed action.";
+                if (ask && j >= approvedUntil)
+                {
+                    var proposals = Proposal.Build(turn.Steps, j, view);
+                    var decision = await desktop.Review(proposals, token);
+                    if (!decision.Allow)
+                    {
+                        var correction = decision.Correction.Trim();
+                        if (correction.Length == 0 || planner is LocalForm) return "Stopped before the proposed action.";
+                        if (correction.Length > 500 || job.Goal.Length + correction.Length > 6000)
+                            return "Correction limit reached. Start a new task.";
+                        job = job with { Goal = job.Goal + "\nUser correction · " + correction };
+                        Remember("User rejected the proposed action and remaining steps. Check the updated goal and view.");
+                        report("Skipped remaining actions. Replanning with your correction.");
+                        last = "";
+                        break;
+                    }
+                    approvedUntil = j + proposals.Length;
+                }
                 await Checkpoint();
                 try
                 {

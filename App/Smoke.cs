@@ -20,7 +20,7 @@ internal static class Smoke
             try
             {
                 var native = new WindowInteropHelper(target).Handle;
-                var desktop = new Desktop(new(native, target.Title, (uint)Environment.ProcessId), true, (_, _, _) => Task.FromResult(false));
+                var desktop = new Desktop(new(native, target.Title, (uint)Environment.ProcessId), true, (_, _) => Task.FromResult(new Decision(false)));
                 var state = await desktop.Inspect(timeout.Token);
                 if (state.Image is null || Convert.FromBase64String(state.Image).Length < 200) throw new InvalidOperationException("Missing image");
                 var edit = state.Controls.Single(c => c.Name == "Practice input" && c.EmptyEditable);
@@ -46,9 +46,9 @@ internal static class Smoke
                 var handler = new SmokeComputer();
                 using var client = new System.Net.Http.HttpClient(handler);
                 var planner = new OpenAiComputer(client, "fixture", "gpt-5.4");
-                var expected = new Queue<string>(["point", "key", "type"]);
+                var expected = new Queue<string>(["point", "key,type"]);
                 var fixture = new Desktop(new(native, target.Title, (uint)Environment.ProcessId), true,
-                    (step, _, image) => Task.FromResult(image != null && expected.Dequeue() == step.Action));
+                    (group, image) => Task.FromResult(new Decision(image != null && expected.Dequeue() == string.Join(",", group.Select(p => p.Step.Action)))));
                 var workspace = new Workspace([(target.Title, fixture)], _ => { });
                 var result = await Agent.Run(new Job("Replace the sample", "", 3, false), workspace, planner, _ => { }, timeout.Token);
                 if (field.Text != "Computer 83" || handler.Requests != 2 || expected.Count != 0 || !result.Contains("Computer 83 visible"))

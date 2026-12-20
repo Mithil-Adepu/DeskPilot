@@ -123,8 +123,13 @@
     </Border>
     <Border Name="Approval" Grid.Row="0" Background="#FFF1CF" CornerRadius="12" Padding="14" Visibility="Collapsed">
      <StackPanel>
-      <TextBlock FontWeight="Bold">Review the next action</TextBlock>
-      <TextBox Name="Details" IsReadOnly="True" Margin="0,8" Height="78"/>
+      <TextBlock Name="ApprovalTitle" FontWeight="Bold">Review the next action</TextBlock>
+      <TextBox Name="Details" IsReadOnly="True" Margin="0,6" Height="86"/>
+      <DockPanel Name="Steer" Margin="0,0,0,7">
+       <Button Name="Revise" DockPanel.Dock="Right" Margin="5,0,0,0" Click="OnRevise" Padding="9,5">Skip and replan</Button>
+       <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,7,0">Correction</TextBlock>
+       <TextBox Name="Correction" AutomationProperties.Name="Optional correction for next request" ToolTip="Skip the proposed actions and send a correction with the next request" MaxLength="500" Height="35" Padding="6" TextChanged="EditCorrection"/>
+      </DockPanel>
       <StackPanel Orientation="Horizontal"><Button Name="Allow" Click="OnAllow" Background="#116553" Foreground="White">Allow once</Button><Button Click="OnStop" Margin="8,0">Cancel run</Button></StackPanel>
      </StackPanel>
     </Border>

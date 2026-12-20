@@ -1,4 +1,5 @@
 using DeskPilot;
+await Steering.Test();
 await Verification.Test();
 await ComputerChecks.Run();
 var v = new View("Notes", [new Control(1, "Edit", "Name", true), new Control(2, "Button", "Save", false)]);
@@ -44,7 +45,7 @@ sealed class Fake(View view) : IDesktop
     public int Count, Approvals;
     public bool Accept = true;
     public Task<View> Inspect(CancellationToken token) => Task.FromResult(view);
-    public Task<bool> Approve(Step step, Control? target, CancellationToken token) { Approvals++; return Task.FromResult(Accept); }
+    public Task<Decision> Review(Proposal[] proposals, CancellationToken token) { Approvals++; return Task.FromResult(new Decision(Accept)); }
     public Task Execute(Step step, CancellationToken token) { Count++; return Task.CompletedTask; }
 }
 sealed class Stub : HttpMessageHandler

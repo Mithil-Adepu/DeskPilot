@@ -77,7 +77,7 @@ internal static class Win
     }
 }
 
-public sealed class Desktop(WindowRef window, bool vision, Func<Step, Control?, string?, Task<bool>> approve) : IDesktop
+public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], string?, Task<Decision>> review) : IDesktop
 {
     readonly Dictionary<int, (AutomationElement Element, Control Data)> elements = new();
     readonly nint hwnd = window.Handle;
@@ -137,7 +137,7 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Step, Control?, 
         return new View(title, elements.Values.Select(e => e.Data).ToArray(), image, Width: width, Height: height);
     }, token);
 
-    public Task<bool> Approve(Step step, Control? target, CancellationToken token) => approve(step, target, image);
+    public Task<Decision> Review(Proposal[] proposals, CancellationToken token) => review(proposals, image);
     public async Task Execute(Step s, CancellationToken token)
     {
         Check();

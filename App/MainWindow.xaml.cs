@@ -16,7 +16,7 @@ public partial class MainWindow : Window
     record Saved(string Key, string Model, string Facts, Dictionary<string, string> Tasks, string? OpenKey = null, string? OpenName = null);
     Dictionary<string, string> tasks = new();
     CancellationTokenSource? running;
-    TaskCompletionSource<bool>? pending;
+    TaskCompletionSource<Decision>? pending;
     TaskCompletionSource<bool>? pauseGate;
     bool hotkey;
     void UpdateProvider()
@@ -43,12 +43,12 @@ public partial class MainWindow : Window
         {
             pauseGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
             Status.Text = "Pause requested · finishes the current operation";
-            Pause.Content = "Resume"; Allow.IsEnabled = false;
+            Pause.Content = "Resume"; ReviewButtons();
         }
         else
         {
             pauseGate.TrySetResult(true); pauseGate = null;
-            Status.Text = "Running"; Pause.Content = "Pause"; Allow.IsEnabled = true;
+            Status.Text = "Running"; Pause.Content = "Pause"; ReviewButtons();
         }
     }
     async Task Checkpoint(CancellationToken token)
@@ -91,9 +91,9 @@ public partial class MainWindow : Window
         if (message == 0x312 && w == 10) { Cancel(); handled = true; }
         return 0;
     }
-    void Cancel() { running?.Cancel(); pending?.TrySetResult(false); }
+    void Cancel() { running?.Cancel(); pending?.TrySetResult(new(false)); }
     void OnStop(object sender, RoutedEventArgs args) => Cancel();
-    void OnAllow(object sender, RoutedEventArgs args) => pending?.TrySetResult(true);
+    void OnAllow(object sender, RoutedEventArgs args) => pending?.TrySetResult(new(true));
     void Refresh(object sender, RoutedEventArgs args)
     {
         var prior = Targets.SelectedItem;
@@ -177,15 +177,35 @@ public partial class MainWindow : Window
         Tree.Visibility = Visibility.Collapsed; ClickPreview.Source = new DrawingImage(group);
         ClickPreview.Visibility = Visibility.Visible;
     }
-    async Task<bool> Confirm(WindowRef current, Step s, Control? target, string? image)
+    void ReviewButtons()
     {
-        if (running?.IsCancellationRequested != false) return false;
+        bool corrected = !string.IsNullOrWhiteSpace(Correction.Text);
+        Allow.IsEnabled = !corrected && pauseGate == null;
+        Revise.IsEnabled = corrected && pauseGate == null;
+    }
+    void EditCorrection(object sender, System.Windows.Controls.TextChangedEventArgs args)
+    {
+        if (IsLoaded) ReviewButtons();
+    }
+    void OnRevise(object sender, RoutedEventArgs args) => pending?.TrySetResult(new(false, Correction.Text));
+    async Task<Decision> Confirm(WindowRef current, Proposal[] proposals, string? image)
+    {
+        if (running?.IsCancellationRequested != false) return new(false);
         pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        Details.Text = $"{current}\n{s.Action} · {target?.Name} {s.Text}" + (s.X >= 0 ? $" ({s.X}, {s.Y})" : "") + "\n" + s.Reason;
+        var s = proposals[0].Step;
+        ApprovalTitle.Text = proposals.Length == 1 ? "Review the next action" : $"Review {proposals.Length} actions together";
+        Allow.Content = proposals.Length == 1 ? "Allow once" : $"Allow all {proposals.Length}";
+        Details.Text = current + "\n" + string.Join("\n", proposals.Select((p, i) =>
+            $"{i + 1}. {p.Step.Action} · {p.Target?.Name} {p.Step.Text}" +
+            (p.Step.X >= 0 ? $" ({p.Step.X}, {p.Step.Y})" : "") + " · " + p.Step.Reason));
+        Details.ScrollToHome();
+        Steer.Visibility = Provider.SelectedIndex == 2 ? Visibility.Collapsed : Visibility.Visible;
+        Correction.Clear();
+        ReviewButtons();
         if (s.X >= 0 && image != null) PreviewPoint(image, s.X, s.Y, s.Path);
         Approval.Visibility = Visibility.Visible; Activate();
         try { return await pending.Task; }
-        finally { Approval.Visibility = Visibility.Collapsed; Details.Clear(); pending = null; }
+        finally { Approval.Visibility = Visibility.Collapsed; Details.Clear(); Correction.Clear(); pending = null; }
     }
     void Preview(object sender, RoutedEventArgs args) => Start(true);
     void Run(object sender, RoutedEventArgs args) => Start(false);
@@ -208,7 +228,7 @@ public partial class MainWindow : Window
         {
             var approved = new[] { target }.Concat(Extra.SelectedItems.Cast<WindowRef>()).Distinct().ToArray();
             if (approved.Length > 5) { Report("Choose at most five windows."); return; }
-            var desktop = new Workspace(approved.Select(w => (w.Title, (IDesktop)new Desktop(w, Vision.IsChecked == true, (step, control, image) => Confirm(w, step, control, image)))).ToArray(), Report, Render);
+            var desktop = new Workspace(approved.Select(w => (w.Title, (IDesktop)new Desktop(w, Vision.IsChecked == true, (proposals, image) => Confirm(w, proposals, image)))).ToArray(), Report, Render);
             if (preview)
             {
                 var view = await desktop.Inspect(cts.Token);
@@ -229,6 +249,6 @@ public partial class MainWindow : Window
         }
         catch (OperationCanceledException) { Report("Run stopped or timed out."); }
         catch (Exception ex) { Report(ex is StaleView or InvalidOperationException or InvalidDataException or HttpRequestException or ArgumentException ? ex.Message : "Stopped safely. Check the window, key and network."); }
-        finally { running = null; pauseGate = null; Pause.IsEnabled = false; Pause.Content = "Pause"; Allow.IsEnabled = true; Stop.IsEnabled = false; Editor.IsEnabled = TaskCard.IsEnabled = true; Status.Text = "Idle · review the result"; }
+        finally { running = null; pauseGate = null; Pause.IsEnabled = false; Pause.Content = "Pause"; ReviewButtons(); Stop.IsEnabled = false; Editor.IsEnabled = TaskCard.IsEnabled = true; Status.Text = "Idle · review the result"; }
     }
 }

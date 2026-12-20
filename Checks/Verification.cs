@@ -39,7 +39,7 @@ static class Verification
         public int Count;
         bool stale = true;
         public Task<View> Inspect(CancellationToken t) => Task.FromResult(Count == 2 ? after : before);
-        public Task<bool> Approve(Step step, Control? target, CancellationToken t) => Task.FromResult(false);
+        public Task<Decision> Review(Proposal[] proposals, CancellationToken t) => Task.FromResult(new Decision(false));
         public Task Execute(Step step, CancellationToken t)
         {
             if (stale) { stale = false; throw new StaleView("Replaced"); }

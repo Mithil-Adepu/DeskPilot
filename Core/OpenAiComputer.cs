@@ -10,6 +10,7 @@ public sealed class OpenAiComputer(HttpClient http, string key, string model) : 
 {
     string? previous;
     string? call;
+    string? previousGoal;
 
     const string Guidance = """
         Work only inside the single supplied Windows window. Use the computer tool.
@@ -41,8 +42,14 @@ public sealed class OpenAiComputer(HttpClient http, string key, string model) : 
         else
         {
             body["previous_response_id"] = previous;
-            body["input"] = new[]{new {type="computer_call_output",call_id=call,
-                output=new {type="computer_screenshot",image_url=image,detail="original"}}};
+            var inputs = new List<object>
+            {
+                new {type="computer_call_output",call_id=call,
+                    output=new {type="computer_screenshot",image_url=image,detail="original"}}
+            };
+            if (previousGoal != job.Goal)
+                inputs.Add(new {role="user",content="I declined an action. Remaining actions were skipped. Replan from this screenshot. Updated task follows.\n" + job.Goal});
+            body["input"] = inputs;
         }
         using var req = new HttpRequestMessage(HttpMethod.Post, "https://api.openai.com/v1/responses");
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
@@ -67,6 +74,7 @@ public sealed class OpenAiComputer(HttpClient http, string key, string model) : 
             return new Turn([new("help", "Provider requested a safety check. Take over manually.")], Usage(root));
         if (Str(c, "status") is not (null or "completed")) throw new InvalidDataException("Tool request incomplete.");
         var steps = c.GetProperty("actions").EnumerateArray().Select(a => Translate(a, view)).ToArray();
+        previousGoal = job.Goal;
         previous = Str(root, "id") ?? throw new InvalidDataException("Missing response identifier.");
         call = Str(c, "call_id") ?? throw new InvalidDataException("Missing tool identifier.");
         return new Turn(steps, Usage(root));
