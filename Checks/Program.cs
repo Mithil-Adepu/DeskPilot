@@ -1,4 +1,5 @@
 using DeskPilot;
+await Regression.Run();
 await Reliability.Run();
 await MultiWindow.Test();
 await Steering.Test();

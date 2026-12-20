@@ -24,7 +24,9 @@ public sealed class OpenAiComputer(HttpClient http, string key, string model) : 
         Stop and request user help before sensitive or irreversible actions.
         Finish with a short report of the observed outcome, including anything incomplete.
         """;
-    public async Task<Turn> Next(Job job, View view, List<string> history, CancellationToken token)
+    public Task<Turn> Next(Job job, View view, List<string> history, CancellationToken token) =>
+        ProviderErrors.Request(()=>Send(job,view,history,token),token);
+    async Task<Turn> Send(Job job, View view, List<string> history, CancellationToken token)
     {
         if (string.IsNullOrWhiteSpace(key) || !Regex.IsMatch(model, @"^gpt-[a-z0-9.-]+$"))
             throw new ArgumentException("Provide an OpenAI API key and a computer-capable GPT model.");
@@ -84,7 +86,7 @@ public sealed class OpenAiComputer(HttpClient http, string key, string model) : 
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
         req.Content = JsonContent.Create(body);
         using var response = await http.SendAsync(req, token);
-        if (!response.IsSuccessStatusCode) throw new HttpRequestException($"OpenAI returned {(int)response.StatusCode}. Check API billing, model access and limits.");
+        await ProviderErrors.Check(response,"OpenAI",token);
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
         var root = doc.RootElement;
         if (root.GetProperty("status").GetString() != "completed") throw new InvalidDataException("OpenAI stopped before completing this turn.");
@@ -92,6 +94,8 @@ public sealed class OpenAiComputer(HttpClient http, string key, string model) : 
         var calls = output.Where(o => Str(o, "type") is "computer_call" or "function_call").ToArray();
         if (calls.Length == 0)
         {
+            if (output.Any(o=>Str(o,"type")=="message" && o.GetProperty("content").EnumerateArray().Any(p=>Str(p,"type")=="refusal")))
+                return new Turn([new("help","OpenAI declined the request. Take over manually.")],Usage(root));
             var message = string.Join(" ", output.Where(o => Str(o, "type") == "message" && Str(o, "phase") != "commentary")
                 .SelectMany(o => o.GetProperty("content").EnumerateArray()).Select(c => Str(c, "text") ?? Str(c, "refusal")));
             if (string.IsNullOrWhiteSpace(message)) throw new InvalidDataException("Provider returned no supported action.");

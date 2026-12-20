@@ -1,36 +1,68 @@
 namespace DeskPilot;
 
-// Offline tasks use exact accessible names and only previously empty, writable fields.
+public enum FieldResult
+{
+    Remaining, Verified, AlreadyCorrect, Occupied, Missing, Ambiguous, ReadOnly,
+    Disabled, Unsupported, InformationNeeded, CheckValue, SkippedForSafety
+}
+
 public sealed class LocalForm : IPlanner
 {
-    readonly HashSet<string> attempted = new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string,FieldResult> results = new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<int,string> labels = new();
+    static string Label(string name) => name.Trim().TrimEnd('*').TrimEnd();
+
+    public void Record(Step step,FieldResult result)
+    {
+        if (step.Action=="set" && labels.TryGetValue(step.Id,out var label)) results[label]=result;
+    }
+    public string Summary()
+    {
+        int done=results.Values.Count(r=>r is FieldResult.Verified or FieldResult.AlreadyCorrect);
+        return $"{results.Count} requested · {done} completed · {results.Count-done} unresolved\n"+
+            string.Join("\n",results.Select(p=>$"{p.Key} · {p.Value}"));
+    }
+
     public Task<Turn> Next(Job job, View view, List<string> history, CancellationToken token)
     {
-        var rows = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var line in job.Goal.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        labels.Clear();
+        var rows=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        foreach(var line in job.Goal.Split('\n',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries))
         {
-            var pair = line.Split('=', 2, StringSplitOptions.TrimEntries);
-            if (pair.Length != 2 || pair.Any(string.IsNullOrWhiteSpace) || !rows.TryAdd(pair[0], pair[1]))
-                throw new InvalidDataException("Use a unique Field name = value on each line.");
+            var pair=line.Split('=',2,StringSplitOptions.TrimEntries);
+            if(pair.Length!=2 || Label(pair[0]).Length is 0 or >130 || !rows.TryAdd(Label(pair[0]),pair[1]))
+                throw new InvalidDataException("Use unique Field name = value lines with labels up to 130 characters.");
         }
         var edits = new List<Step>();
-        var skipped = new List<string>();
-        foreach (var (label, value) in rows)
+        foreach(var (label,value) in rows)
         {
-            var matches = view.Controls.Where(c => c.Role == "Edit" && string.Equals(c.Name.Trim(), label, StringComparison.OrdinalIgnoreCase)).ToArray();
-            if (matches.Length != 1) { skipped.Add(label); continue; }
-            var field = matches[0];
-            if (attempted.Contains(label))
-            {
-                if (field.EmptyEditable) skipped.Add(label);
-                continue;
-            }
-            if (!field.EmptyEditable) { skipped.Add(label); continue; }
-            attempted.Add(label);
-            edits.Add(new Step("set", "Fill " + label, field.Id, value));
-            if (edits.Count == 8) break;
+            token.ThrowIfCancellationRequested();
+            var named=view.Controls.Where(c=>string.Equals(Label(c.Name),label,StringComparison.OrdinalIgnoreCase)).ToArray();
+            var fields=named.Where(c=>c.Role=="Edit").ToArray();
+            var field=fields.Length==1?fields[0]:null;
+            var prior=results.GetValueOrDefault(label);
+            var result = value.Length==0 ? FieldResult.InformationNeeded :
+                fields.Length>1 ? FieldResult.Ambiguous :
+                field==null ? named.Any(c=>c.Role is not ("Text" or "Heading"))?FieldResult.Unsupported:FieldResult.Missing :
+                field.LocalValue==value ? prior==FieldResult.Verified?prior:FieldResult.AlreadyCorrect :
+                prior==FieldResult.Verified ? FieldResult.CheckValue :
+                field.State=="disabled" ? FieldResult.Disabled :
+                field.State=="read only" ? FieldResult.ReadOnly :
+                field.State=="unsupported" ? FieldResult.Unsupported :
+                !field.EmptyEditable ? FieldResult.Occupied :
+                view.Truncated ? FieldResult.SkippedForSafety : FieldResult.Remaining;
+            results[label]=result;
+            if(result!=FieldResult.Remaining || edits.Count>=8)continue;
+            labels[field!.Id]=label;
+            edits.Add(new Step("set","Fill "+label,field.Id,value));
         }
-        if (edits.Count == 0) edits.Add(skipped.Count > 0 ? new Step("help", "Review missing, occupied or ambiguous fields · " + string.Join(", ", skipped.Take(4).Select(s => s[..Math.Min(60, s.Length)]))) : new Step("done", $"Filled {attempted.Count} {(attempted.Count == 1 ? "field" : "fields")} locally. Review the page before submitting."));
+        if(edits.Count==0)
+        {
+            var count=results.Values.Count(r=>r==FieldResult.Verified);
+            edits.Add(results.Values.Any(r=>r is not (FieldResult.Verified or FieldResult.AlreadyCorrect))
+                ?new("help","Review unresolved fields below. Scroll or complete manual controls and inspect again.")
+                :new("done",$"Filled {count} {(count==1?"field":"fields")} locally. Review the page before submitting."));
+        }
         return Task.FromResult(new Turn(edits.ToArray()));
     }
 }

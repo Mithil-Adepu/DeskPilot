@@ -58,12 +58,18 @@ public static class Agent
     public static async Task<string> Run(Job job, IDesktop desktop, IPlanner planner, Action<string> report, CancellationToken token, Func<CancellationToken, Task>? checkpoint = null)
     {
         if (job.Budget is < 1 or > 40 || string.IsNullOrWhiteSpace(job.Goal)) throw new ArgumentException("Enter a goal and a budget of 1–40 requests.");
+        var local = planner as LocalForm;
+        int attempts=0, verified=0;
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
         var history = new List<string>();
         string last = "";
+        var recent = new Queue<string>();
         int repeats = 0, total = 0, actions = 0, replans = 0;
         bool Found(View state) => job.Expected.Length > 0 && state.Controls.Any(c =>
             c.Role is "Text" or "StatusBar" or "Heading" && c.Name.Contains(job.Expected, StringComparison.OrdinalIgnoreCase));
-        string Evidence() => $"Observed “{job.Expected}” in visible text · {actions} actions · {total} reported tokens";
+        string Evidence() => $"Observed “{job.Expected}” in visible text {(actions==0?"before input":"after input")} · external outcome unconfirmed · {actions} actions · {total} reported tokens";
         View? previous = null;
         void Remember(string entry) { history.Add(entry); if (history.Count > 10) history.RemoveAt(0); }
         async Task Checkpoint()
@@ -75,7 +81,7 @@ public static class Agent
         for (int i = 1; i <= job.Budget; i++)
         {
             await Checkpoint();
-            report($"Request {i}/{job.Budget} · {actions} actions · {total} reported tokens");
+            report($"{(local==null?"Request":"Offline turn")} {i}/{job.Budget} · {actions} actions · {total} reported tokens");
             var view = await desktop.Inspect(token);
             if (Found(view)) return Evidence();
             if (previous != null)
@@ -87,7 +93,9 @@ public static class Agent
             }
             previous = view;
             await Checkpoint();
+            var planning=clock.ElapsedMilliseconds;
             var turn = await planner.Next(job, view, history, token);
+            report($"Planning {clock.ElapsedMilliseconds-planning} ms · {job.Budget-i} turns left · {total+turn.Tokens} reported tokens");
             total += turn.Tokens;
             await Checkpoint();
             if (turn.Steps.Length is < 1 or > 12) throw new InvalidDataException("Empty or oversized action group.");
@@ -98,9 +106,14 @@ public static class Agent
                 RequiresApproval(step, view, job.AutoFill);
             }
             var signature = JsonSerializer.Serialize(new { view.ActiveId, view.Window, steps = turn.Steps.Select(s => s with { Reason = "" }) });
+            signature += ":" + HashCode.Combine(view.Image, string.Join("|",view.Controls.Select(c=>c.GetHashCode())));
+            recent.Enqueue(signature);
+            if(recent.Count>5)recent.Dequeue();
+            if(recent.Count==5 && recent.ElementAt(0)==signature && recent.ElementAt(2)==signature && recent.ElementAt(1)==recent.ElementAt(3))
+                return "Stopped after repeated alternating actions without progress.";
             repeats = signature == last ? repeats + 1 : 0;
             last = signature;
-            if (repeats >= 2) return "Paused after two repeated requests. Check the window.";
+            if (repeats >= 2) return "Stopped after two repeated requests. Check the window.";
             int approvedUntil = 0;
             for (int j = 0; j < turn.Steps.Length; j++)
             {
@@ -119,7 +132,7 @@ public static class Agent
                     if (Found(fresh)) return Evidence();
                     if (view.Width != fresh.Width || view.Height != fresh.Height || view.ActiveId != fresh.ActiveId || view.Window != fresh.Window)
                         return "Window changed during a group. Check the new view.";
-                    if (s.Action == "set" && view.Controls.FirstOrDefault(c => c.Id == s.Id) is { } oldField &&
+                    if (s.Action is "set" or "click" && view.Controls.FirstOrDefault(c => c.Id == s.Id) is { } oldField &&
                         !fresh.Controls.Any(c => c == oldField))
                         return "Field changed while filling. Review the remaining entries.";
                     view = fresh;
@@ -140,7 +153,7 @@ public static class Agent
                         job = job with { Goal = job.Goal + "\nUser correction · " + correction };
                         Remember("User rejected the proposed action and remaining steps. Check the updated goal and view.");
                         report("Skipped remaining actions. Replanning with your correction.");
-                        last = "";
+                        recent.Clear(); last = "";
                         break;
                     }
                     approvedUntil = j + proposals.Length;
@@ -148,7 +161,25 @@ public static class Agent
                 await Checkpoint();
                 try
                 {
-                    if (s.Action != "wait") { await desktop.Execute(s, token); actions++; }
+                    if (s.Action != "wait")
+                    {
+                        attempts++;
+                        var start=clock.ElapsedMilliseconds;
+                        report($"Attempt {attempts} · {s.Action} · {(ask?"reviewed":"automatic")}");
+                        await desktop.Execute(s, token);
+                        actions++;
+                        if(s.Action=="set")
+                        {
+                            verified++;
+                            local?.Record(s,FieldResult.Verified);
+                        }
+                        report($"{(s.Action=="set"?"Verified field":"Dispatched")} · {clock.ElapsedMilliseconds-start} ms");
+                    }
+                }
+                catch(Unconfirmed)
+                {
+                    local?.Record(s,FieldResult.CheckValue);
+                    throw;
                 }
                 catch (StaleView ex) when (planner is Gemini && replans < 2)
                 {
@@ -157,6 +188,11 @@ public static class Agent
                     Remember("Action was not applied. Replan using the new state. " + ex.Message);
                     break;
                 }
+                catch(StaleView)
+                {
+                    local?.Record(s,FieldResult.SkippedForSafety);
+                    throw;
+                }
                 Remember($"{s.Action} {target?.Name} · {s.Reason}");
                 await Task.Delay(s.Action == "wait" ? 1200 : 300, token);
             }
@@ -164,6 +200,12 @@ public static class Agent
         await Checkpoint();
         if (Found(await desktop.Inspect(token))) return Evidence();
         return $"Request limit reached · {actions} actions · {total} reported tokens. Inspect the result.";
+        }
+        finally
+        {
+            report($"{attempts} execution attempts · {verified} verified writes · {clock.ElapsedMilliseconds} ms total");
+            if(local!=null)report(local.Summary());
+        }
     }
 }
 
@@ -183,7 +225,9 @@ public sealed class Gemini(HttpClient http, string key, string model) : IPlanner
     Prefer element IDs. EmptyEditable means verified empty and writable. For filled fields avoid rewriting.
     Recheck the latest observation. Use done only when the result is visible. Give a concise result in Reason.
     """;
-    public async Task<Turn> Next(Job job, View view, List<string> history, CancellationToken token)
+    public Task<Turn> Next(Job job, View view, List<string> history, CancellationToken token) =>
+        ProviderErrors.Request(()=>Send(job,view,history,token),token);
+    async Task<Turn> Send(Job job, View view, List<string> history, CancellationToken token)
     {
         if (!Regex.IsMatch(model, @"^gemini-[a-z0-9.-]+$") || string.IsNullOrWhiteSpace(key))
             throw new ArgumentException("Provide a Gemini key and model.");
@@ -199,9 +243,13 @@ public sealed class Gemini(HttpClient http, string key, string model) : IPlanner
             generationConfig = new { temperature = 0.1, responseMimeType = "application/json", maxOutputTokens = 1200 }
         });
         using var response = await http.SendAsync(request, token);
-        if (!response.IsSuccessStatusCode) throw new HttpRequestException(response.StatusCode == System.Net.HttpStatusCode.TooManyRequests ? "Gemini quota reached. Try later." : $"Gemini returned {(int)response.StatusCode}. Check your key and model.");
+        await ProviderErrors.Check(response,"Gemini",token);
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
-        var text = doc.RootElement.GetProperty("candidates")[0].GetProperty("content").GetProperty("parts").EnumerateArray().Last().GetProperty("text").GetString();
+        if(!doc.RootElement.TryGetProperty("candidates",out var candidates) || candidates.GetArrayLength()==0)
+            throw new InvalidDataException("Gemini returned no candidates. Check for a blocked or empty response.");
+        if(candidates[0].TryGetProperty("finishReason",out var reason) && reason.GetString() is "SAFETY" or "BLOCKLIST" or "PROHIBITED_CONTENT" or "RECITATION")
+            return new Turn([new("help","Gemini declined the request. Take over manually.")]);
+        var text = candidates[0].GetProperty("content").GetProperty("parts").EnumerateArray().Last().GetProperty("text").GetString();
         var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
         using var payloadDoc = JsonDocument.Parse(text!);
         var root = payloadDoc.RootElement;
@@ -209,7 +257,7 @@ public sealed class Gemini(HttpClient http, string key, string model) : IPlanner
         if (root.ValueKind == JsonValueKind.Array)
         {
             steps = root.Deserialize<Step[]>(options)!;
-            if (steps.Length > 8 || steps.Any(s => s == null || s.Action != "set" || !view.Controls.Any(c => c.Id == s.Id && c.EmptyEditable)) || steps.Select(s => s.Id).Distinct().Count() != steps.Length)
+            if (steps.Length is 0 or > 8 || steps.Any(s => s == null || s.Action != "set" || !view.Controls.Any(c => c.Id == s.Id && c.EmptyEditable)) || steps.Select(s => s.Id).Distinct().Count() != steps.Length)
                 throw new InvalidDataException("Only independent empty fields can be grouped.");
         }
         else steps = [root.Deserialize<Step>(options) ?? throw new InvalidDataException("No step returned.")];

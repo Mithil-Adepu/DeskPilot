@@ -142,6 +142,7 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
                         observed = val.Value; empty = info.IsEnabled && !val.IsReadOnly && observed.Length == 0;
                         state = val.IsReadOnly ? "read only" : empty ? "empty" : "filled";
                     }
+                    if (role=="Edit" && observed==null) state="unsupported";
                     if (!info.IsEnabled) state = "disabled";
                     if (name.Length > 0 || role == "Edit")
                     {
