@@ -10,7 +10,7 @@ namespace DeskPilot;
 
 public record WindowRef(nint Handle, string Title, uint Process)
 {
-    public override string ToString() => Title;
+    public override string ToString() => $"{Title} · #{Handle:X}";
 }
 internal static class Win
 {
@@ -38,6 +38,12 @@ internal static class Win
     [DllImport("gdi32")] static extern bool DeleteObject(nint obj);
     [DllImport("gdi32")] static extern bool DeleteDC(nint dc);
 
+    internal static string Title(nint hwnd)
+    {
+        var text = new StringBuilder(300);
+        GetWindowText(hwnd,text,text.Capacity);
+        return text.ToString();
+    }
     internal static WindowRef[] Windows()
     {
         List<WindowRef> result = [];
@@ -54,7 +60,8 @@ internal static class Win
     internal static string Snapshot(nint hwnd, Box box) => Snapshot(hwnd, box, out _, out _);
     internal static string Snapshot(nint hwnd, Box box, out int width, out int height)
     {
-        int w = box.Right - box.Left, h = box.Bottom - box.Top;
+        if (!GetWindowRect(hwnd, out var outer)) throw new InvalidOperationException("Window moved.");
+        int w = outer.Right - outer.Left, h = outer.Bottom - outer.Top;
         if (w < 1 || h < 1 || (long)w * h > 18000000) throw new InvalidOperationException("Resize the selected window.");
         var dc = GetDC(0);
         var buffer = CreateCompatibleDC(dc);
@@ -65,7 +72,8 @@ internal static class Win
             if (bmp == 0 || !PrintWindow(hwnd, buffer, 2)) throw new InvalidOperationException("Window capture failed.");
             SelectObject(buffer, old);
             var scale = Math.Min(1, 1120.0 / Math.Max(w, h));
-            var source = Imaging.CreateBitmapSourceFromHBitmap(bmp, 0, Int32Rect.Empty, BitmapSizeOptions.FromWidthAndHeight(Math.Max(1, (int)(w * scale)), Math.Max(1, (int)(h * scale))));
+            var crop = new Int32Rect(box.Left - outer.Left, box.Top - outer.Top, box.Right - box.Left, box.Bottom - box.Top);
+            var source = Imaging.CreateBitmapSourceFromHBitmap(bmp, 0, crop, BitmapSizeOptions.FromWidthAndHeight(Math.Max(1, (int)(crop.Width * scale)), Math.Max(1, (int)(crop.Height * scale))));
             width = source.PixelWidth; height = source.PixelHeight;
             var encoder = new JpegBitmapEncoder { QualityLevel = 72 };
             encoder.Frames.Add(BitmapFrame.Create(source));
@@ -82,7 +90,18 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
     readonly Dictionary<int, (AutomationElement Element, Control Data)> elements = new();
     readonly nint hwnd = window.Handle;
     Win.Box bounds;
-    string title = "";
+    Scope? binding;
+    Win.Box surface;
+    internal Desktop Bind(Scope selected) { binding = selected; return this; }
+    Scope Current(bool geometry = false)
+    {
+        var live = Scope.Read(window);
+        if (window.Title != live.Title) throw new TargetChanged("Window title changed. Refresh and select the intended page again.");
+        (binding ??= live).Check(live);
+        if (geometry && (!Win.GetWindowRect(hwnd, out var box) || !bounds.Equals(box) || !surface.Equals(live.Surface)))
+            throw new InvalidOperationException("Window or document moved or resized. Inspect again.");
+        return live;
+    }
     string? image;
     void Check()
     {
@@ -93,8 +112,10 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
     {
         Check();
         elements.Clear();
-        var root = AutomationElement.FromHandle(hwnd);
-        title = root.Current.Name;
+        var active = Current();
+        var root = active.Root;
+        surface = active.Surface;
+        var title = active.Title;
         if (!Win.GetWindowRect(hwnd, out bounds)) throw new InvalidOperationException("No window bounds.");
         var walker = TreeWalker.ControlViewWalker;
         int visited = 0;
@@ -108,23 +129,25 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
                 var info = item.Current;
                 if (info.IsPassword) throw new InvalidOperationException("Password control detected. Complete sign-in manually.");
                 string role = info.ControlType.ProgrammaticName.Split('.').Last();
-                if (!info.IsOffscreen && info.IsEnabled && role is not ("Pane" or "Group" or "Custom" or "Window"))
+                if (!info.IsOffscreen && role is not ("Pane" or "Group" or "Custom" or "Window"))
                 {
                     string name = info.Name ?? "";
                     string? state = null;
                     if (role == "CheckBox" && item.TryGetCurrentPattern(TogglePattern.Pattern, out var check)) state = ((TogglePattern)check).Current.ToggleState.ToString();
                     if (role is "ListItem" or "RadioButton" or "TabItem" && item.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var selected)) state = ((SelectionItemPattern)selected).Current.IsSelected ? "selected" : "not selected";
-                    bool empty = false;
+                    bool empty = false; string? observed = null;
                     if (role == "Edit" && item.TryGetCurrentPattern(ValuePattern.Pattern, out var raw))
                     {
                         var val = ((ValuePattern)raw).Current;
-                        empty = !val.IsReadOnly && val.Value.Length == 0;
+                        observed = val.Value; empty = info.IsEnabled && !val.IsReadOnly && observed.Length == 0;
                         state = val.IsReadOnly ? "read only" : empty ? "empty" : "filled";
                     }
+                    if (!info.IsEnabled) state = "disabled";
                     if (name.Length > 0 || role == "Edit")
                     {
                         int id = elements.Count + 1;
-                        elements[id] = (item, new(id, role, name[..Math.Min(130, name.Length)], empty, state));
+                        elements[id] = (item, new(id, role, name[..Math.Min(130, name.Length)], empty, state)
+                        { Identity = Scope.Field(item), LocalValue = observed });
                     }
                 }
                 Walk(item, depth + 1);
@@ -133,45 +156,69 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
         Walk(root, 0);
         token.ThrowIfCancellationRequested();
         int width = 0, height = 0;
-        image = vision ? Win.Snapshot(hwnd, bounds, out width, out height) : null;
-        return new View(title, elements.Values.Select(e => e.Data).ToArray(), image, Width: width, Height: height);
+        image = vision ? Win.Snapshot(hwnd, surface, out width, out height) : null;
+        Current(true);
+        return new View(title, elements.Values.Select(e => e.Data).ToArray(), image, Width: width, Height: height, Truncated: visited >= 550 || elements.Count >= 110);
     }, token);
 
-    public Task<Decision> Review(Proposal[] proposals, CancellationToken token) => review(proposals, image);
+    public async Task<Decision> Review(Proposal[] proposals, CancellationToken token)
+    {
+        await Task.Run(() => Current(true),token);
+        token.ThrowIfCancellationRequested();
+        return await review(proposals,image);
+    }
+    void Guard(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        Current(true);
+        if (Win.GetForegroundWindow() != hwnd) throw new InvalidOperationException("Lost foreground focus. Bring the target forward and retry.");
+        token.ThrowIfCancellationRequested();
+    }
+
     public async Task Execute(Step s, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         Check();
         Win.SetForegroundWindow(hwnd);
-        await Task.Delay(230, token);
-        await Task.Run(() =>
+        for (int i = 0; i < 20 && Win.GetForegroundWindow() != hwnd; i++) await Task.Delay(25,token);
+        await Task.Run(async () =>
         {
-            Check();
-            if (Win.GetForegroundWindow() != hwnd || AutomationElement.FromHandle(hwnd).Current.Name != title || !Win.GetWindowRect(hwnd, out var b) || !b.Equals(bounds))
-                throw new InvalidOperationException("Focus or layout changed. Run again.");
-            token.ThrowIfCancellationRequested();
-            if (s.Action is "key" or "type") { Input.Keyboard(hwnd, s, token); return; }
+            Guard(token);
+            if (s.Action is "key" or "type") { Input.Keyboard(hwnd,s,token); return; }
             if (s.Action is "point" or "scroll" or "right" or "move" or "double" or "drag")
             {
-                Input.Mouse(hwnd, b, s, image, token);
+                Input.Mouse(hwnd,surface,s,image,token);
                 return;
             }
-            var (item, data) = elements[s.Id];
-            var info = item.Current;
-            if (info.IsPassword || !info.IsEnabled || info.IsOffscreen || !info.Name.StartsWith(data.Name, StringComparison.Ordinal))
-                throw new StaleView("Control changed. Inspect again.");
-            if (s.Action == "set")
+            var (item,data) = elements[s.Id];
+            StaleView Changed(string reason) => new($"The {data.Name} control {reason}. No input sent. Inspect again.");
+            try
             {
-                if (!item.TryGetCurrentPattern(ValuePattern.Pattern, out var pattern))
-                    throw new InvalidOperationException("This editor does not support setting a value. Enter it manually.");
-                var vp = (ValuePattern)pattern;
-                if (vp.Current.IsReadOnly || data.EmptyEditable && vp.Current.Value.Length > 0) throw new InvalidOperationException("Field changed.");
-                token.ThrowIfCancellationRequested();
-                vp.SetValue(s.Text);
-                if (vp.Current.Value != s.Text) throw new InvalidOperationException("Application changed the entered value. Check the field.");
-                return;
+                if (item.Current.IsPassword || item.Current.IsOffscreen || Scope.Field(item) != data.Identity)
+                    throw Changed("changed");
+                if (!item.Current.IsEnabled) throw Changed("is disabled");
+                if (s.Action == "set")
+                {
+                    if (!item.TryGetCurrentPattern(ValuePattern.Pattern,out var pattern)) throw Changed("does not support direct editing");
+                    var vp = (ValuePattern)pattern;
+                    if (vp.Current.IsReadOnly) throw Changed("is read only");
+                    Guard(token);
+                    if (vp.Current.Value != data.LocalValue) throw Changed("has a new value");
+                    await Settlement.Verify(() => vp.SetValue(s.Text), () =>
+                    {
+                        Guard(token);
+                        if (item.Current.IsPassword || Scope.Field(item) != data.Identity) return Readback.Replaced;
+                        var value = ((ValuePattern)item.GetCurrentPattern(ValuePattern.Pattern)).Current.Value;
+                        return value == s.Text ? Readback.Verified : string.IsNullOrEmpty(value) ? Readback.Empty : Readback.Different;
+                    },token);
+                    return;
+                }
+                var point = item.GetClickablePoint();
+                Guard(token);
+                Input.Mouse(hwnd,surface,s,image,token,point);
             }
-            var point = item.GetClickablePoint();
-            Input.Mouse(hwnd, b, s, image, token, point);
-        }, token);
+            catch (ElementNotAvailableException) { throw Changed("was replaced"); }
+            catch (COMException) { throw Changed("is unavailable"); }
+        },token);
     }
 }

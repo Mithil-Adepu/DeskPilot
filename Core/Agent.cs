@@ -4,9 +4,14 @@ using System.Text.RegularExpressions;
 
 namespace DeskPilot;
 
-public record Control(int Id, string Role, string Name, bool EmptyEditable, string? State = null);
+public sealed class TargetChanged(string message) : InvalidOperationException(message);
+public record Control(int Id, string Role, string Name, bool EmptyEditable, string? State = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore] public string? Identity { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public string? LocalValue { get; init; }
+}
 public record WindowOption(int Id, string Title);
-public record View(string Window, Control[] Controls, string? Image = null, WindowOption[]? Windows = null, int ActiveId = 1, int Width = 0, int Height = 0);
+public record View(string Window, Control[] Controls, string? Image = null, WindowOption[]? Windows = null, int ActiveId = 1, int Width = 0, int Height = 0, bool Truncated = false);
 public record Pixel(int X, int Y);
 public record Turn(Step[] Steps, int Tokens = 0);
 public record Step(string Action, string Reason, int Id = 0, string Text = "", int X = -1, int Y = -1, Pixel[]? Path = null, int Distance = 360);

@@ -19,6 +19,15 @@ public partial class MainWindow : Window
     TaskCompletionSource<Decision>? pending;
     TaskCompletionSource<bool>? pauseGate;
     bool hotkey;
+    readonly Dictionary<WindowRef, Task<Scope>> selections = new();
+    void PinSelection()
+    {
+        var chosen = Extra.SelectedItems.Cast<WindowRef>().ToHashSet();
+        if (Targets.SelectedItem is WindowRef first) chosen.Add(first);
+        foreach (var w in selections.Keys.Except(chosen).ToArray()) selections.Remove(w);
+        foreach (var w in chosen)
+            if (!selections.ContainsKey(w)) selections[w] = Task.Run(() => Scope.Read(w));
+    }
     void UpdateProvider()
     {
         int mode = Provider.SelectedIndex;
@@ -62,6 +71,8 @@ public partial class MainWindow : Window
     public MainWindow(bool smoke = false)
     {
         InitializeComponent();
+        Targets.SelectionChanged += (_,_) => { Auto.IsChecked=false; PinSelection(); };
+        Extra.SelectionChanged += (_,_) => PinSelection();
         Width = Math.Min(Width, SystemParameters.WorkArea.Width); Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         Budget.ItemsSource = new[] { 1, 3, 5, 10, 20, 40 }; Budget.SelectedItem = 5;
         SourceInitialized += (_, _) =>
@@ -97,8 +108,9 @@ public partial class MainWindow : Window
     void Refresh(object sender, RoutedEventArgs args)
     {
         var prior = Targets.SelectedItem;
+        selections.Clear();
         Targets.ItemsSource = Win.Windows(); Extra.ItemsSource = Targets.ItemsSource;
-        Targets.SelectedItem = prior;
+        Targets.SelectedItem = prior; PinSelection(); Auto.IsChecked = false;
     }
     void Report(string text)
     {
@@ -144,8 +156,8 @@ public partial class MainWindow : Window
     }
     void Render(View view)
     {
-        ScreenTitle.Text = view.Window;
-        Indicator.Text = $"{view.Controls.Length} controls";
+        ScreenTitle.Text = $"Active {view.ActiveId} · {view.Window}";
+        Indicator.Text = $"{view.Controls.Length} controls" + (view.Truncated ? " · partial view" : "");
         Tree.Text = string.Join("\n", view.Controls.Select(c => $"{c.Id,3}   {c.Role,-12}  {c.Name} {(c.State is null ? "" : " · " + c.State)}"));
         if (view.Image != null) PreviewPoint(view.Image, -1, -1);
         else { ClickPreview.Visibility = Visibility.Collapsed; Tree.Visibility = Visibility.Visible; }
@@ -228,7 +240,15 @@ public partial class MainWindow : Window
         {
             var approved = new[] { target }.Concat(Extra.SelectedItems.Cast<WindowRef>()).Distinct().ToArray();
             if (approved.Length > 5) { Report("Choose at most five windows."); return; }
-            var desktop = new Workspace(approved.Select(w => (w.Title, (IDesktop)new Desktop(w, Vision.IsChecked == true, (proposals, image) => Confirm(w, proposals, image)))).ToArray(), Report, Render);
+            var windows = new List<(string, IDesktop)>();
+            PinSelection();
+            foreach (var w in approved)
+            {
+                var selected = await selections[w].WaitAsync(cts.Token);
+                selected.Check(await Task.Run(()=>Scope.Read(w),cts.Token));
+                windows.Add((w.Title,new Desktop(w,Vision.IsChecked == true,(proposals,image)=>Confirm(w,proposals,image)).Bind(selected)));
+            }
+            var desktop = new Workspace(windows.ToArray(), Report, Render);
             if (preview)
             {
                 var view = await desktop.Inspect(cts.Token);
@@ -248,7 +268,14 @@ public partial class MainWindow : Window
             }
         }
         catch (OperationCanceledException) { Report("Run stopped or timed out."); }
-        catch (Exception ex) { Report(ex is StaleView or InvalidOperationException or InvalidDataException or HttpRequestException or ArgumentException ? ex.Message : "Stopped safely. Check the window, key and network."); }
+        catch (TargetChanged ex)
+        {
+            Refresh(this,new()); Targets.SelectedIndex=-1; Extra.UnselectAll();
+            Tree.Clear(); ClickPreview.Source=null; ScreenTitle.Text="Selection expired"; Indicator.Text="";
+            Report(ex.Message);
+        }
+        catch (System.Windows.Automation.ElementNotAvailableException) { Report("The selected control disappeared. Inspect the page again."); }
+        catch (Exception ex) { Report(ex is StaleView or InvalidOperationException or InvalidDataException or ArgumentException ? ex.Message : "Desktop operation interrupted. Check the selected window and inspect again."); }
         finally { running = null; pauseGate = null; Pause.IsEnabled = false; Pause.Content = "Pause"; ReviewButtons(); Stop.IsEnabled = false; Editor.IsEnabled = TaskCard.IsEnabled = true; Status.Text = "Idle · review the result"; }
     }
 }

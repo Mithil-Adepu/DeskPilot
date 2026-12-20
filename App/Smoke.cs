@@ -19,7 +19,11 @@ internal static class Smoke
         {
             try
             {
+                target.Activate();
+                await target.Dispatcher.InvokeAsync(() => target.UpdateLayout(), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 var native = new WindowInteropHelper(target).Handle;
+                for(int i=0;i<20 && Win.GetForegroundWindow()!=native;i++) await Task.Delay(50,timeout.Token);
+                if (Win.GetForegroundWindow()!=native) throw new InvalidOperationException("Fixture never gained foreground focus.");
                 var desktop = new Desktop(new(native, target.Title, (uint)Environment.ProcessId), true, (_, _) => Task.FromResult(new Decision(false)));
                 var state = await desktop.Inspect(timeout.Token);
                 if (state.Image is null || Convert.FromBase64String(state.Image).Length < 200) throw new InvalidOperationException("Missing image");
