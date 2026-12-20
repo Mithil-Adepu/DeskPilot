@@ -1,0 +1,32 @@
+QA hiring labels, reviewed controls, unsupported and duplicate selections passed
+Grouped replacement, full offline report, privacy, retry, alternating loop and both provider classifications passed
+Synthetic readback lag 0, observed at schedule +0 ms, 1 write
+Synthetic readback lag 1, observed at schedule +25 ms, 1 write
+Synthetic readback lag 2, observed at schedule +50 ms, 1 write
+Synthetic readback lag 3, observed at schedule +100 ms, 1 write
+Synthetic readback lag 4, observed at schedule +200 ms, 1 write
+Synthetic readback lag 5, observed at schedule +400 ms, 1 write
+Synthetic readback lag 6, observed at schedule +400 ms, 1 write
+Computer window selection, function output and invalid target checks passed
+Group approvals, rejection and follow-up instructions passed
+Verified text, false completion, grouped edits, local matching, stale recovery and cancellation passed
+Computer tool request, continuation, pixel mapping, handoff and preflight checks passed
+Step validation and approval checks passed
+Request 1/4 · 0 actions · 0 reported tokens
+Planning 0 ms · 3 turns left · 0 reported tokens
+1/1 · switch · Move
+Attempt 1 · switch · reviewed
+Now controlling · Browser
+Dispatched · 0 ms
+Request 2/4 · 1 actions · 0 reported tokens
+Window title changed
+Planning 0 ms · 2 turns left · 0 reported tokens
+1/1 · set · Fill
+Attempt 2 · set · reviewed
+Verified field · 0 ms
+Request 3/4 · 2 actions · 0 reported tokens
+No accessible control change detected; check before repeating
+Planning 0 ms · 1 turns left · 0 reported tokens
+2 actions · 3 requests · 0 reported tokens
+2 execution attempts · 1 verified writes · 601 ms total
+Window switching, approval, loop, cancellation, budget and provider checks passed.

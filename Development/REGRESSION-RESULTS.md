@@ -1,0 +1,8 @@
+# Candidate results
+Build 0.9.1-rc.1 from 5c62df4a0a9c31cb64eaed7c60c233101758e819. Linux host, .NET SDK 10.0.405. Documentation commits after this build do not change application code.
+
+- Release-mode portable checks passed. See PORTABLE-OUTPUT.txt. Baseline portable checks also passed before changes, demonstrating the original coverage gap.
+- Replayed the supplied Sim.cs and Skip.cs copies against tag and candidate Core in isolated directories. Fake Gemini 500 changed from key advice to server error with zero executions. Alternating Up and Down went from 40 fake calls to four. Same-title routing stayed 0/1 writes. The correction retained three simulated requests, two reviews and one write. Skip.cs printed four labels on the tag. On RC its single-step help message points to the full per-run summary. Checks/Regression.cs asserts all ten labels and totals through LocalForm.Summary.
+- Checks/Hiring.cs models the recorded eight controls. It checks four text proposals, two individually reviewed choices and two unsupported combos. It separately checks unique and duplicate exposed options. No browser integration inferred.
+- Checks/fixture_checks.py passed with Playwright and Linux Chromium 156.0.8078.79 using local HTML content in memory offline. Direct file navigation was unavailable in this environment. Three Practice previews, QA lab replacement, duplicate codes, required validation, conditional employer, duplicate City and job review were exercised by Playwright only. No application automation or provider inference in this test.
+- Cross-compilation and self-contained win-x64 publish succeeded. No live Windows execution or paid calls. Browser and smoke runners are unexecuted candidate code.
