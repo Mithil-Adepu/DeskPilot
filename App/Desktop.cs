@@ -102,7 +102,7 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
         if (window.Title != live.Identity.Title) throw new TargetChanged("Window title changed. Refresh and select the intended page again.");
         (binding ??= live).Check(live);
         if (geometry && (!Win.GetWindowRect(hwnd, out var box) || !bounds.Equals(box) || !surface.Equals(live.Surface)))
-            throw new InvalidOperationException("Window or document moved or resized. Inspect again.");
+            throw new StaleView("Window or document moved or resized. Inspect again.");
         return live;
     }
     string? image;

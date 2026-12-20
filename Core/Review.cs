@@ -1,6 +1,6 @@
 namespace DeskPilot;
 
-public record Decision(bool Allow, string Correction = "");
+public record Decision(bool Allow, string Correction = "",bool Rescan=false);
 public record Proposal(Step Step, Control? Target)
 {
     public static Proposal[] Build(Step[] steps, int start, View view)

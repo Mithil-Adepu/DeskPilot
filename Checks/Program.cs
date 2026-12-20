@@ -1,4 +1,5 @@
 using DeskPilot;
+await RecoveryChecks.Run();
 await WorkflowChecks.Run();
 await Navigation.Run();
 await FileProviderChecks.Run();

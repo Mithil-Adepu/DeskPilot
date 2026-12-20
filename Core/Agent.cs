@@ -79,6 +79,13 @@ public static class Agent
             string Evidence() {metrics.Observed=true; return $"Observed “{job.Expected}” in visible text {(actions == 0 ? "before input" : "after input")} · external outcome unconfirmed · {actions} actions · {total} reported tokens";}
             View? previous = null;
             void Remember(string entry) { history.Add(entry); if (history.Count > 10) history.RemoveAt(0); }
+            void Interrupt(string why)
+            {
+                if(planner is OpenAiComputer ai)ai.Interrupted=true;
+                report(why); Remember(why+" Discard pending actions. Replan from current evidence.");
+                job=job with {AutoFill=false};
+                recent.Clear();last="";repeats=0;
+            }
             async Task Checkpoint()
             {
                 token.ThrowIfCancellationRequested();
@@ -147,8 +154,7 @@ public static class Agent
                         if (Found(fresh)) return Evidence();
                         if(fresh.Epoch!=planned.Epoch)
                         {
-                            job=job with{AutoFill=false};
-                            Remember("Page changed after input. Remaining steps discarded. Plan from the latest page.");
+                            Interrupt("Page changed after input.");
                             break;
                         }
                         if (view.Width != fresh.Width || view.Height != fresh.Height || view.ActiveId != fresh.ActiveId || view.Window != fresh.Window)
@@ -168,7 +174,16 @@ public static class Agent
                     {
                         var proposals = Proposal.Build(turn.Steps, j, view);
                         metrics.Reviews++;
-                        var decision = await desktop.Review(proposals, token);
+                        Decision decision;
+                        try{decision=await desktop.Review(proposals,token);}
+                        catch(StaleView) when(local==null && replans<2)
+                        {
+                            replans++;Interrupt("Layout changed before review.");break;
+                        }
+                        if(decision.Rescan && local==null)
+                        {
+                            Interrupt("User requested a fresh inspection. No pending input sent.");break;
+                        }
                         if (!decision.Allow)
                         {
                             var correction = decision.Correction.Trim();
@@ -208,9 +223,10 @@ public static class Agent
                         local?.Record(s, FieldResult.CheckValue);
                         throw;
                     }
-                    catch (StaleView ex) when (planner is Gemini && replans < 2)
+                    catch (StaleView ex) when (local==null && replans < 2)
                     {
                         replans++;
+                        if(planner is OpenAiComputer ai)ai.Interrupted=true;
                         report("Target changed before input. Inspecting again.");
                         Remember("Action was not applied. Replan using the new state. " + ex.Message);
                         break;

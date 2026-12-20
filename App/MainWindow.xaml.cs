@@ -276,12 +276,14 @@ public partial class MainWindow : Window
     {
         bool corrected = !string.IsNullOrWhiteSpace(Correction.Text);
         Allow.IsEnabled = !corrected && pauseGate == null;
+        Rescan.IsEnabled=!corrected && pauseGate==null;
         Revise.IsEnabled = corrected && pauseGate == null;
     }
     void EditCorrection(object sender, System.Windows.Controls.TextChangedEventArgs args)
     {
         if (IsLoaded) ReviewButtons();
     }
+    void OnRescan(object sender,RoutedEventArgs args)=>pending?.TrySetResult(new(false,Rescan:true));
     void OnRevise(object sender, RoutedEventArgs args) => pending?.TrySetResult(new(false, Correction.Text));
     async Task<Decision> Confirm(WindowRef current, Proposal[] proposals, string? image)
     {
@@ -294,6 +296,7 @@ public partial class MainWindow : Window
             $"{i + 1}. {p.Step.Action} · {p.Target?.Name} {p.Step.Text}" +
             (p.Step.X >= 0 ? $" ({p.Step.X}, {p.Step.Y})" : "") + " · " + p.Step.Reason));
         Details.ScrollToHome();
+        Rescan.Visibility=Provider.SelectedIndex==2?Visibility.Collapsed:Visibility.Visible;
         Steer.Visibility = Provider.SelectedIndex == 2 ? Visibility.Collapsed : Visibility.Visible;
         Correction.Clear();
         ReviewButtons();

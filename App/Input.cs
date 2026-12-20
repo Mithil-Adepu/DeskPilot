@@ -109,7 +109,7 @@ internal static class Input
         {
             var after = Win.Snapshot(hwnd, b);
             if (before == null || !Match(before, after, x, y) || step.Path is { Length: > 0 } path && !Match(before, after, path[^1].X, path[^1].Y))
-                throw new InvalidOperationException("Pointer target changed. Inspect the window again.");
+                throw new StaleView("Pointer target changed before input.");
         }
         void Move(int px, int py)
         {

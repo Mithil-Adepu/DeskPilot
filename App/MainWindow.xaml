@@ -160,7 +160,7 @@
        <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,7,0">Correction</TextBlock>
        <TextBox Name="Correction" AutomationProperties.Name="Optional correction for next request" ToolTip="Skip the proposed actions and send a correction with the next request" MaxLength="500" Height="35" Padding="6" TextChanged="EditCorrection"/>
       </DockPanel>
-      <StackPanel Orientation="Horizontal"><Button Name="Allow" Click="OnAllow" Background="#116553" Foreground="White">Allow once</Button><Button Click="OnStop" Margin="8,0">Cancel run</Button></StackPanel>
+      <StackPanel Orientation="Horizontal"><Button Name="Allow" Click="OnAllow" Background="#116553" Foreground="White">Allow once</Button><Button Name="Rescan" Click="OnRescan" Margin="6,0" Padding="7,5">Reinspect</Button><Button Click="OnStop" Padding="7,5">Cancel run</Button></StackPanel>
      </StackPanel>
     </Border>
    </Grid>
