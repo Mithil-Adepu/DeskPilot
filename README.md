@@ -1,6 +1,14 @@
 # DeskPilot for Windows 11
 
-**Local 0.9.1-rc.1 candidate.** Keep v0.9.0 installed separately. Use the candidate ZIP and its matching checksum from this handoff. The public link below still points to the earlier baseline. See Development/NEXT-QA-HANDOFF.md and Development/RELEASE-NOTES.md. Windows acceptance is pending.
+**Local development branch · 0.10.0-dev.1**. The active goal is general Windows computer use. Older release and QA documents under Development describe the preceding reliability candidate. This branch is not a public release.
+
+## Work across apps
+
+Open a document and a draft in separate windows. Use **Desktop tools** to start common Windows apps or open others normally. Select the first window and add the second under **Additional windows**. Choose a cloud provider and give one outcome, for example “Read the visible schedule, find the deadline and draft one sentence about it in the selected Notepad window. Leave it unsaved.” Review the destination and proposed text. A changed document may require fresh selection.
+
+**Task memory** stores editable preferences on this PC when you save. Put keywords and one preference on each line, for example `summary meeting | Put owners and deadlines first.` Up to four matching notes are ranked by shared words in your goal. Check which notes appear before enabling **Send matches with this run**. Editing the task, changing providers or starting a run resets sharing. This feature is independent of **Include saved context**. Save includes keys and other settings. Delete a line and save to forget it locally. Clear saved data removes the current preview's entire settings file. Provider retention is separate.
+
+For a window switch, Gemini can request up to six already observed static text excerpts. The review shows these excerpts, which stay in the active run and can be sent back to Gemini during it. OpenAI uses its own response history. Neither provider can write persistent notes. Keep private windows closed and do not save secrets in notes.
 
 DeskPilot is a personal desktop assistant. Choose the windows it can work in, describe a task, review the proposed actions and watch the result. It can inspect desktop controls, work with browser pages and use the public [OpenAI computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use/). You can also run Gemini or fill a form offline. The app uses C# and WPF. All model inference happens remotely, so you do not need a GPU, model download, server or browser extension.
 
@@ -10,8 +18,8 @@ DeskPilot is a personal desktop assistant. Choose the windows it can work in, de
 
 ## Install or update
 
-1. Download **DeskPilot-0.9.1-rc.1-win-x64.zip** and the matching SHA-256 file from the local handoff. GitHub's separate source archives require building. The executable is unsigned.
-2. In PowerShell, run `Get-FileHash .\DeskPilot-0.9.1-rc.1-win-x64.zip -Algorithm SHA256` in your downloads folder. Compare the result with the published checksum.
+1. Download **DeskPilot-0.10.0-dev.1-win-x64.zip** and the matching SHA-256 file from the local handoff. GitHub's separate source archives require building. The executable is unsigned.
+2. In PowerShell, run `Get-FileHash .\DeskPilot-0.10.0-dev.1-win-x64.zip -Algorithm SHA256` in your downloads folder. Compare the result with the published checksum.
 3. Right-click the ZIP and choose **Extract All** into a new folder. Run **DeskPilot.exe** as a regular user. Keep its files together. The .NET runtime is included.
 4. To update, close DeskPilot and open the executable from the new folder. This candidate uses separate encrypted settings for the current Windows account. Delete the old application folder only when you no longer need it.
 
@@ -76,7 +84,7 @@ Handle sign-in, verification codes, CAPTCHAs, purchases, deletions and submissio
 
 - Both cloud modes receive the task, expected text, corrections, selected window titles and any included context. Gemini also receives control names, states and recent action summaries. Google may use free-tier inputs under its [terms](https://ai.google.dev/gemini-api/terms).
 - Window images can include personal data, tabs and other visible content. Images are scaled to a maximum edge of 1120 pixels. OpenAI requires images and uses server-side response history during a run. Review [OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data/) before using sensitive information.
-- **Save on device**, saving a task and removing a task persist both keys, model names, personal context and tasks in `%LOCALAPPDATA%\DeskPilot\settings-0.9.1-rc1.dat`. Windows DPAPI encrypts this file for the current user. Software running under that user can potentially decrypt it. **Clear saved data** deletes the local file. It cannot remove provider records.
+- **Save on device**, saving a task and removing a task persist both keys, model names, personal context and tasks in `%LOCALAPPDATA%\DeskPilot\settings-desktop-preview.dat`. Windows DPAPI encrypts this file for the current user. Software running under that user can potentially decrypt it. **Clear saved data** deletes the local file. It cannot remove provider records.
 - Normal runs keep screenshots and activity in memory. Windows CI renders a separate blank test window for layout checks. The test fixture does not load user settings.
 
 ## Build and verify

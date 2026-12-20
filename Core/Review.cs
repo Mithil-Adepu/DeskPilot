@@ -20,8 +20,8 @@ public record Proposal(Step Step, Control? Target)
             var target = s.Action == "switch"
                 ? new Control(s.Id, "Window", view.Windows!.Single(w => w.Id == s.Id).Title, false)
                 : view.Controls.FirstOrDefault(c => c.Id == s.Id);
-            if (s.Action=="switch" && s.Keep is {Length:>0})
-                s=s with {Reason=s.Reason+"\nKeep during this task · "+string.Join(" / ",s.Keep.Select(id=>view.Controls.Single(c=>c.Id==id).Name))};
+            if (s.Action == "switch" && s.Keep is { Length: > 0 })
+                s = s with { Reason = s.Reason + "\nKeep during this task · " + string.Join(" / ", s.Keep.Select(id => view.Controls.Single(c => c.Id == id).Name)) };
             return new Proposal(s, target);
         }).ToArray();
     }

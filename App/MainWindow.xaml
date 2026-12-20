@@ -54,6 +54,17 @@
       <Button Click="Refresh" Margin="0,0,3,0">Refresh</Button>
       <Button Click="Preview" Margin="3,0,0,0" Padding="5,8">Inspect locally</Button>
      </UniformGrid>
+     <Expander Header="Desktop tools" Margin="0,8,0,0">
+      <StackPanel>
+       <TextBlock Style="{StaticResource note}">Open an app, then select its window. Access stays limited to the windows you choose.</TextBlock>
+       <UniformGrid Columns="2">
+        <Button Margin="2" Click="OpenTool" Tag="notepad.exe">Notepad</Button>
+        <Button Margin="2" Click="OpenTool" Tag="calc.exe">Calculator</Button>
+        <Button Margin="2" Click="OpenTool" Tag="mspaint.exe">Paint</Button>
+        <Button Margin="2" Click="OpenTool" Tag="explorer.exe">Files</Button>
+       </UniformGrid>
+      </StackPanel>
+     </Expander>
      <Expander Name="MoreWindows" Header="Additional windows" Margin="0,10,0,0"><StackPanel>
       <TextBlock Style="{StaticResource note}">Choose up to five windows in total. The selected provider receives their titles. Each switch needs your approval.</TextBlock>
       <ListBox Name="Extra" SelectionMode="Multiple" MaxHeight="125"/>

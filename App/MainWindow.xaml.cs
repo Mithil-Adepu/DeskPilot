@@ -11,7 +11,7 @@ namespace DeskPilot;
 
 public partial class MainWindow : Window
 {
-    static readonly string FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeskPilot", "settings-0.9.1-rc1.dat");
+    static readonly string FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeskPilot", "settings-desktop-preview.dat");
     static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(45) };
     record Saved(string Key, string Model, string Facts, Dictionary<string, string> Tasks, string? OpenKey = null, string? OpenName = null, string Notes = "");
     Dictionary<string, string> tasks = new();
@@ -57,11 +57,11 @@ public partial class MainWindow : Window
         foreach (var w in chosen)
             if (!selections.ContainsKey(w)) selections[w] = Task.Run(() => Scope.Read(w));
     }
-    void MemoryChanged(object sender,System.Windows.Controls.TextChangedEventArgs args)
+    void MemoryChanged(object sender, System.Windows.Controls.TextChangedEventArgs args)
     {
-        if(Goal==null || Notes==null || Recall==null || ShareNotes==null)return;
-        Recall.Text=Memory.Recall(Goal.Text,Notes.Text);
-        ShareNotes.IsChecked=false;
+        if (Goal == null || Notes == null || Recall == null || ShareNotes == null) return;
+        Recall.Text = Memory.Recall(Goal.Text, Notes.Text);
+        ShareNotes.IsChecked = false;
     }
     void UpdateProvider()
     {
@@ -71,7 +71,7 @@ public partial class MainWindow : Window
         MoreWindows.Visibility = mode != 2 ? Visibility.Visible : Visibility.Collapsed;
         Extra.UnselectAll();
         Auto.IsEnabled = mode != 1; Auto.IsChecked = false;
-        ShareNotes.IsEnabled=mode!=2; ShareNotes.IsChecked=false;
+        ShareNotes.IsEnabled = mode != 2; ShareNotes.IsChecked = false;
         Include.IsEnabled = mode != 2; Include.IsChecked = false;
         Vision.IsEnabled = mode != 2; Vision.IsChecked = false;
         Settings.IsExpanded = mode switch { 0 => Secret.Password.Length == 0, 1 => OpenSecret.Password.Length == 0, _ => false };
@@ -129,7 +129,7 @@ public partial class MainWindow : Window
             {
                 var bytes = ProtectedData.Unprotect(File.ReadAllBytes(FileName), null, DataProtectionScope.CurrentUser);
                 var data = JsonSerializer.Deserialize<Saved>(bytes)!;
-                OpenSecret.Password = data.OpenKey ?? ""; OpenModel.Text = data.OpenName ?? "gpt-5.4"; Secret.Password = data.Key; Model.Text = data.Model; Facts.Text = data.Facts; tasks = data.Tasks; Notes.Text=data.Notes;
+                OpenSecret.Password = data.OpenKey ?? ""; OpenModel.Text = data.OpenName ?? "gpt-5.4"; Secret.Password = data.Key; Model.Text = data.Model; Facts.Text = data.Facts; tasks = data.Tasks; Notes.Text = data.Notes;
                 Routines.ItemsSource = tasks.Keys.ToArray();
             }
         }
@@ -144,6 +144,27 @@ public partial class MainWindow : Window
     void Cancel() { enlarged?.Close(); running?.Cancel(); pending?.TrySetResult(new(false)); }
     void OnStop(object sender, RoutedEventArgs args) => Cancel();
     void OnAllow(object sender, RoutedEventArgs args) => pending?.TrySetResult(new(true));
+    async void OpenTool(object sender, RoutedEventArgs args)
+    {
+        if (running != null || sender is not System.Windows.Controls.Button { Tag: string name }) return;
+        string? path = name switch
+        {
+            "notepad.exe" or "calc.exe" or "mspaint.exe" => Path.Combine(Environment.SystemDirectory, name),
+            "explorer.exe" => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), name),
+            _ => null
+        };
+        if (path == null || !File.Exists(path)) { Report("App unavailable. Open it manually and refresh."); return; }
+        try
+        {
+            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = false });
+            await Task.Delay(850);
+            if (running != null || !IsLoaded) return;
+            Targets.SelectedIndex = -1;
+            Refresh(this, new());
+            Report("Select the new window. If it is still opening, refresh again.");
+        }
+        catch (System.ComponentModel.Win32Exception) { Report("Windows could not start that app. Open it manually and refresh."); }
+    }
     void Refresh(object sender, RoutedEventArgs args)
     {
         var prior = Targets.SelectedItem;
@@ -159,7 +180,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            var data = new Saved(Secret.Password.Trim(), Model.Text.Trim(), Facts.Text, tasks, OpenSecret.Password.Trim(), OpenModel.Text.Trim(),Notes.Text);
+            var data = new Saved(Secret.Password.Trim(), Model.Text.Trim(), Facts.Text, tasks, OpenSecret.Password.Trim(), OpenModel.Text.Trim(), Notes.Text);
             var bytes = ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(data), null, DataProtectionScope.CurrentUser);
             Directory.CreateDirectory(Path.GetDirectoryName(FileName)!);
             File.WriteAllBytes(FileName + ".tmp", bytes);
@@ -313,10 +334,10 @@ public partial class MainWindow : Window
             }
             else
             {
-                var context=Include.IsChecked==true?Facts.Text:"";
-                if(mode!=2 && ShareNotes.IsChecked==true && Recall.Text.Length>0)
-                    context+="\nRelevant user preferences (background only)\n"+Recall.Text;
-                ShareNotes.IsChecked=false;
+                var context = Include.IsChecked == true ? Facts.Text : "";
+                if (mode != 2 && ShareNotes.IsChecked == true && Recall.Text.Length > 0)
+                    context += "\nRelevant user preferences (background only)\n" + Recall.Text;
+                ShareNotes.IsChecked = false;
                 var job = new Job(Goal.Text, context, (int)Budget.SelectedItem, Auto.IsChecked == true, Expected.Text.Trim());
                 IPlanner planner = mode switch
                 {
