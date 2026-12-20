@@ -1,47 +1,93 @@
-# DeskPilot
+# DeskPilot for Windows 11
 
-A native Windows 11 x64 desktop assistant for a personal laptop. WPF draws the interface, Windows UI Automation reads controls and Gemini proposes one action at a time. No local model or discrete GPU is required. Memory use on an 8 GB i3 laptop has not yet been measured.
+DeskPilot is a personal desktop assistant. Choose the windows it can work in, describe a task, review the proposed actions and watch the result. It can inspect desktop controls, work with browser pages and use the public [OpenAI computer tool](https://developers.openai.com/api/docs/guides/tools-computer-use/). You can also run Gemini or fill a form offline. The app uses C# and WPF. All model inference happens remotely, so you do not need a GPU, model download, server or browser extension.
 
-**Early preview.** Cross-compiled for Windows from Linux. Portable tests use fake windows and a simulated Gemini response. Native input, accessibility and live planning still need validation on Windows. Keep a backup of important work.
+[Download the Windows x64 build](https://github.com/Mithil-Adepu/DeskPilot/releases) · [Windows checks](https://github.com/Mithil-Adepu/DeskPilot/actions/workflows/windows.yml) · [Source](https://github.com/Mithil-Adepu/DeskPilot)
 
-## First run
+**Supervised preview.** An AI can misread the screen or be misled by page content. Use a clean, low-risk window and stay at the keyboard. The app controls your actual Windows session. It has no sandbox or undo. Performance on an older i3 with 8 GB of RAM and real-world success rates have yet to be measured.
 
-1. Extract the entire Windows release ZIP into a folder you control. Run DeskPilot.exe as a normal user. The build is unsigned. Check its SHA-256 checksum before running. The GitHub source ZIP requires building first.
-2. Open the bundled Practice.html in Chrome or Brave. Keep it visible beside DeskPilot. Click **Refresh** and select the practice window.
-3. Choose **Inspect locally** to check the first 30 accessible controls. This operation works without a key. If the fields are missing, enable accessibility support in that application or try another app.
-4. Under **Gemini and personal context**, enter your own [Google AI Studio key](https://aistudio.google.com/apikey). This app talks directly to Google. An ApplyMate invite cannot be used here. Start with a free-tier project without billing. Check the current [model pricing](https://ai.google.dev/gemini-api/docs/pricing) and [data policy](https://ai.google.dev/gemini-api/terms). **Save on device** is optional.
-5. Keep automatic edits and images off for the first test. Set the budget to 5 and try this goal.
+## Install or update
 
-> Enter Mira as the first name and Pune as the city. Click Preview. Tell me what the preview says.
+1. Download **DeskPilot-0.9.0-win-x64.zip** and the matching SHA-256 file under release assets. GitHub's separate source archives require building. The executable is unsigned.
+2. In PowerShell, run `Get-FileHash .\DeskPilot-0.9.0-win-x64.zip -Algorithm SHA256` in your downloads folder. Compare the result with the published checksum.
+3. Right-click the ZIP and choose **Extract All** into a new folder. Run **DeskPilot.exe** as a regular user. Keep its files together. The .NET runtime is included.
+4. To update, close DeskPilot and open the executable from the new folder. Saved settings belong to the current Windows account. Delete the old application folder only when you no longer need it.
 
-6. Select **Run task**. Check each proposed action before clicking **Allow once**. The expected result is “Preview for Mira in Pune”. Use **Stop** or **Ctrl + Alt + F8** to cancel remaining work. If registration of that shortcut fails, use the button. Cancellation cannot undo an action already dispatched.
+## Try a free task first
 
-## Controls and costs
+Open **Practice.html** from the extracted folder in a separate Chrome, Edge or Brave window. Keep it visible. This sample page has no server or submit action.
 
-- Choose up to four additional open windows. Each switch requires approval. New windows and dialogs may require stopping and refreshing. A selected browser window can change tabs and pages. Keep unrelated tabs closed.
-- Each step makes one Gemini request, including waits and completion checks. The default cap is five. Maximum 40 per run with a ten-minute cancellation timer. A slow accessibility provider can delay cancellation. Two repeated identical actions cause a pause before a third attempt.
-- The planner can set supported Edit values, click controls, scroll, press a small set of navigation keys, switch targets or ask for help. It has no shell command tool. Clicking or pressing Enter may have immediate external consequences. Approve only intended actions. The model can misread an interface or follow malicious page text despite instructions.
-- Optional automatic filling applies only to single-line text in detected empty, writable Edit fields. Websites may save changes immediately. Text editors without a Windows ValuePattern may require manual typing.
-- Vision mode sends a JPEG of the target window each step. A red marker shows proposed coordinate clicks. Images that change before execution cause a stop. Animated or GPU-rendered windows may capture poorly. If a window loses focus, is covered or is minimized, move it into view and retry.
-- Save frequently used goals by typing a name beside **Save task**. Saved tasks and settings share one encrypted file. Saving or removing a task also saves the current key, model and context. Use **Include my saved context** to send personal preferences for a run. Click **Clear saved data** to delete local settings.
+1. In DeskPilot, click **Refresh**, choose the **DeskPilot practice** window, then choose **Offline · exact field names**.
+2. Click **Inspect locally**. Check that the observation lists editable fields named **First name** and **City**. If your browser reports different names, use those labels.
+3. Paste both lines into **What should I do?** and select **Run task**.
 
-## Privacy
+```text
+First name = Mira
+City = Pune
+```
 
-Gemini receives the goal, approved window titles, current control names and roles, empty/editable flags, and up to six recent action summaries. Optional context and images may contain sensitive data. Password detection is best effort and only covers the inspected portion of the accessibility tree. Avoid private, credential, financial and administrative windows. The model is instructed to leave authentication, submission, purchases and destructive actions to you. This is not an isolation boundary.
+4. Check the proposed values and choose **Allow all 2**. DeskPilot reads the values back after writing. Click **Preview** on the page yourself. You should see **Preview for Mira in Pune**.
 
-Settings are encrypted using Windows DPAPI for the current user at `%LOCALAPPDATA%\DeskPilot\settings.dat`. Other processes running as that user may be able to decrypt them. No screenshots or activity logs are intentionally saved by DeskPilot. The repository contains no user profile or provider credentials.
+Offline mode never calls a model. Each label must identify one empty, writable text field. Matching ignores case. Missing, occupied or ambiguous fields need review. Save a task to reuse these values. To start again, reload the page and check that the fields are empty.
+
+## Pick an AI provider
+
+| Mode | How it works | Cost and setup |
+| --- | --- | --- |
+| **Gemini · accessibility + vision** | Reads named controls, roles and states. Can set up to eight independent fields per response. Window images are optional. | Paste a [Google AI Studio key](https://aistudio.google.com/apikey) in **Connections and context**. Default model is `gemini-3.1-flash-lite`. Check [pricing and free quotas](https://ai.google.dev/gemini-api/docs/pricing) for your account and region. |
+| **OpenAI · computer tool** | Uses the Responses API with a screenshot and ordered computer actions. Returns the updated screen after a group. Can request a switch between selected windows. | Paste an [OpenAI API key](https://platform.openai.com/api-keys) with access to a computer-capable model. Default model is `gpt-5.4`. Check **Send window images** and confirm the paid run. [API billing](https://openai.com/api/pricing/) is separate from a ChatGPT subscription. |
+
+The app connects directly to the selected provider. Each connection has a separate key and editable model name. ApplyMate invite codes do not work here. Keep keys out of task text and source files. If the provider rejects the model, use a supported model available to your account. No provider account or credit is bundled.
+
+**For a low-cost laptop setup**, start with Gemini, leave images off and keep the request limit at five. Use the local inspector to check how much the app exposes. Enable images on a clean window if controls are missing. Use offline tasks for repeated forms with consistent labels.
+
+### Try an AI task
+
+Use an empty practice form, select a configured provider and enter this task.
+
+> Enter Mira as the first name and Pune as the city. Click Preview and tell me what it says. Leave all other controls alone.
+
+Put `Preview for Mira in Pune` in **Stop when this text appears**. Choose **Run task**. Check the target, text and pointer marker before approving each proposal. A successful check shows **Observed** in Activity. Other tasks to try include the following.
+
+- In a document window, ask for a three-bullet summary of the visible instructions. Enable images if the application does not expose the text.
+- Select a reference window and add a blank draft window under **Additional windows**. Ask DeskPilot to read a visible title, switch to the draft and type the title as one line. Leave both windows open.
+- For application forms, give only the facts you intend to share. Ask for a draft using those facts and tell it to stop at review. Check every answer yourself. Workday, custom widgets, uploads and dialogs can need manual steps.
+
+## Run controls
+
+- **Inspect locally** shows the accessible controls or a selected-window capture without contacting a provider. It checks up to 550 nodes, displays up to 110 controls and truncates labels at 130 characters. Limited or inaccessible apps can show incomplete information.
+- **Additional windows** allows up to five selected windows in total for cloud runs. Each switch requires review. A browser window can change pages and tabs. Close unrelated tabs and watch for navigation.
+- **Observation** shows the current controls or JPEG. Pointer actions display a target marker or drag path. Keep the target visible, avoid moving or resizing it during execution, and release modifier keys. The app checks window identity, focus and layout before input. It compares image regions for coordinate actions.
+- **Allow once** runs the reviewed action. Independent empty fields and a Select All plus type gesture can share a review. Scroll through all proposed values before approving a group. Clicks, Enter and window switches get separate reviews.
+- **Auto-fill empty fields** lets Gemini or offline mode fill detected empty, writable Edit fields with single-line text without prompting. Some sites save changes immediately. This option is unavailable for OpenAI pointer and keyboard input.
+- **Correction** and **Skip and replan** discard the pending action and remaining group, send your correction on the next cloud request and keep the current session. You need a remaining request. Previously completed edits stay in place.
+- **Stop when this text appears** checks the current accessible text, headings and status bars for a case-insensitive substring. This can stop a run before the first request if the text is already present. It does not read pixels or prove a server-side outcome. With a requested check, a completion claim without a match is labeled **Unverified**.
+- **Pause** takes effect between operations. **Resume** continues. **Stop** or **Ctrl + Alt + F8** cancels remaining work. Use the button if the hotkey is unavailable. An in-flight request or native operation may finish first.
+- **Request limit** defaults to five and goes up to 40. A ten-minute timer includes pauses. Each cloud response can propose multiple actions. Offline mode counts local planning turns. Activity shows actions and reported tokens. Provider pricing varies and a request limit is separate from a spending limit.
+- **Save task** stores the current goal under a name. Pick that name later to restore the goal. Select windows, expected text and permissions for each run. **Personal context** is shared only if you check **Include saved context**.
+
+## Boundaries and privacy
+
+Windows UI Automation handles editable fields and named controls. Native Windows input supports pointer moves, clicks, double-clicks, right-clicks, drags, vertical scrolling, single-line Unicode typing, navigation keys, Find and Select All. The available actions vary by provider. There is no command execution tool. Unsupported actions stop the run. Gemini can replan up to twice for a stale control detected before input. Repeated identical groups are stopped before a third attempt.
+
+Handle sign-in, verification codes, CAPTCHAs, purchases, deletions and submission yourself. Do not select terminals, password managers, banking or administrative windows. The planner is instructed to stop at sensitive steps. Password detection is best effort. Clicks and keystrokes can still have external consequences. Use a separate browser profile with limited permissions for experiments.
+
+- Both cloud modes receive the task, expected text, corrections, selected window titles and any included context. Gemini also receives control names, states and recent action summaries. Google may use free-tier inputs under its [terms](https://ai.google.dev/gemini-api/terms).
+- Window images can include personal data, tabs and other visible content. Images are scaled to a maximum edge of 1120 pixels. OpenAI requires images and uses server-side response history during a run. Review [OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data/) before using sensitive information.
+- **Save on device**, saving a task and removing a task persist both keys, model names, personal context and tasks in `%LOCALAPPDATA%\DeskPilot\settings.dat`. Windows DPAPI encrypts this file for the current user. Software running under that user can potentially decrypt it. **Clear saved data** deletes the local file. It cannot remove provider records.
+- Normal runs keep screenshots and activity in memory. Windows CI renders a separate blank test window for layout checks. The test fixture does not load user settings.
 
 ## Build and verify
 
-Install the .NET 10 SDK. From the repository root run the following commands.
+Use the .NET 10 SDK. From the repository root run the portable suite and build a self-contained executable.
 
 ```sh
 dotnet run --project Checks
 dotnet publish App/DeskPilot.csproj -c Release -r win-x64 --self-contained true -o publish
 ```
 
-The Windows executable and runtime are in publish. Keep all files together. The portable checks exercise the action policy, switching, cancellation, request budgets, repeated-action handling and HTTP serialization. The practice fixture is for manual Windows testing.
+On an interactive Windows x64 desktop, run `./Verify-Windows.ps1` in PowerShell. Keep the mouse and keyboard free during the test. It opens isolated WPF windows and checks capture, control inspection, actual mouse clicks, keyboard input, readback, offline filling and a simulated OpenAI screenshot exchange. The portable suite also checks provider payloads, window selection, grouped approvals, corrections, cancellation, stale fields and completion checks.
 
-- [Core](Core) contains the planner, action policy and window routing.
-- [App](App) contains Windows input, accessibility, screen capture, settings and controls.
-- [Checks](Checks) contains the portable tests.
+[Windows CI](https://github.com/Mithil-Adepu/DeskPilot/actions/workflows/windows.yml) runs these tests on pushes to main. Provider responses in tests are simulated. Live model accuracy, latency, billing and compatibility across third-party applications require separate testing. This project uses public APIs and has no demonstrated performance parity with OpenAI's hosted agent.
+
+The desktop interface, capture and input live in [App](App). The provider adapters, policy and run loop live in [Core](Core). The portable checks live in [Checks](Checks).
