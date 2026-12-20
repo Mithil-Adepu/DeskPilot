@@ -27,7 +27,9 @@ internal static class Smoke
                 var desktop = new Desktop(new(native, target.Title, (uint)Environment.ProcessId), true, (_, _) => Task.FromResult(new Decision(false)));
                 var state = await desktop.Inspect(timeout.Token);
                 if (state.Image is null || Convert.FromBase64String(state.Image).Length < 200) throw new InvalidOperationException("Missing image");
-                var edit = state.Controls.Single(c => c.Name == "Practice input" && c.EmptyEditable);
+                var edit = state.Controls.SingleOrDefault(c => c.Name == "Practice input" && c.EmptyEditable)
+                    ?? throw new InvalidOperationException("Expected writable Practice input. Observed " +
+                        string.Join(", ", state.Controls.Select(c => $"{c.Id} {c.Role} {c.Name} {c.State}")));
                 await desktop.Execute(new Step("set", "Smoke fixture", edit.Id, "Pune"), timeout.Token);
                 if (field.Text != "Pune") throw new InvalidOperationException("Value not committed");
                 var updated = await desktop.Inspect(timeout.Token);

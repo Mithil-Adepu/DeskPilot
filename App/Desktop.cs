@@ -123,21 +123,16 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
         var title = active.Identity.Title;
         if (!Win.GetWindowRect(hwnd, out bounds)) throw new InvalidOperationException("No window bounds.");
         var walker = TreeWalker.ControlViewWalker;
-        // Batch cross-process metadata for this observation only. Execution always reads Current.
-        var cache = new CacheRequest { TreeScope = TreeScope.Element };
-        foreach (var property in new[] { AutomationElement.NameProperty, AutomationElement.ControlTypeProperty, AutomationElement.AutomationIdProperty, AutomationElement.ProcessIdProperty,
-            AutomationElement.IsEnabledProperty, AutomationElement.IsPasswordProperty, AutomationElement.IsOffscreenProperty })
-            cache.Add(property);
         int visited = 0; bool clipped = false;
         void Walk(AutomationElement parent, int depth)
         {
             if (depth > 30) { clipped = true; return; }
             string? parentId = null;
-            for (var item = walker.GetFirstChild(parent, cache); item != null; item = walker.GetNextSibling(item, cache))
+            for (var item = walker.GetFirstChild(parent); item != null; item = walker.GetNextSibling(item))
             {
                 token.ThrowIfCancellationRequested();
                 if (++visited > 550 || elements.Count >= 110) return;
-                var info = item.Cached;
+                var info = item.Current;
                 if (info.IsPassword) throw new InvalidOperationException("Password control detected. Complete sign-in manually.");
                 string role = info.ControlType.ProgrammaticName.Split('.').Last();
                 if (!info.IsOffscreen && role is not ("Pane" or "Group" or "Custom" or "Window"))
