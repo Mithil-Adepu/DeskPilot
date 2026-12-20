@@ -51,10 +51,20 @@ internal static class Input
         ["SelectAll"] = 65,
         ["Find"] = 70
     };
-    public static void Keyboard(nint hwnd, Step step, CancellationToken token)
+    static bool InScope(AutomationElement item,AutomationElement root)
+    {
+        for(int depth=0;item!=null && depth<=64;depth++)
+        {
+            if(Automation.Compare(item,root))return true;
+            item=TreeWalker.RawViewWalker.GetParent(item);
+        }
+        return false;
+    }
+    public static void Keyboard(nint hwnd, Step step, CancellationToken token,AutomationElement root)
     {
         Guard(hwnd, token);
         var item = AutomationElement.FocusedElement ?? throw new InvalidOperationException("No focused control.");
+        if(!InScope(item,root))throw new InvalidOperationException("Keyboard focus is outside the selected document. Refocus it manually and inspect again.");
         var info = item.Current;
         if (info.IsPassword || (info.ControlType != ControlType.Edit && info.ControlType != ControlType.Document && step.Action == "type"))
             throw new InvalidOperationException("Select a plain, non-password text editor first.");
@@ -69,6 +79,8 @@ internal static class Input
             Key(code, false); Key(code, true);
             if(step.Text=="PreviousTab")Key(16,true);
             if (modifier != 0) Key(modifier, true);
+            if(!Automation.Compare(item,AutomationElement.FocusedElement) || item.Current.IsPassword)
+                throw new InvalidOperationException("Keyboard focus changed during review.");
             Guard(hwnd, token);
             Send(events.ToArray());
             return;

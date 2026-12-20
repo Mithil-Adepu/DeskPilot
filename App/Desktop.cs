@@ -14,6 +14,7 @@ public record WindowRef(nint Handle, string Title, uint Process)
 }
 internal static class Win
 {
+    [DllImport("user32")] internal static extern bool IsWindowEnabled(nint hwnd);
     internal delegate bool EnumProc(nint hwnd, nint param);
     [DllImport("user32")] static extern bool EnumWindows(EnumProc callback, nint param);
     [DllImport("user32")] internal static extern bool IsWindowVisible(nint hwnd);
@@ -219,7 +220,7 @@ public sealed class Desktop(WindowRef window, bool vision, Func<Proposal[], stri
         await Task.Run(async () =>
         {
             Guard(token);
-            if (s.Action is "key" or "type") { Input.Keyboard(hwnd, s, token); return; }
+            if (s.Action is "key" or "type") { Input.Keyboard(hwnd, s, token,binding!.Root); return; }
             if (s.Action is "point" or "scroll" or "right" or "move" or "double" or "drag")
             {
                 Input.Mouse(hwnd, surface, s, image, token);

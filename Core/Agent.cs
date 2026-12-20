@@ -69,6 +69,7 @@ public static class Agent
             case "drag" when v.Image != null && s.Path is { Length: >= 2 and <= 128 } && s.Path.All(p => p != null && Valid(p.X, p.Y)) && s.Path[0] == new Pixel(s.X, s.Y):
             case "move" or "double" or "right" when v.Image != null && Valid(s.X, s.Y):
             case "point" when v.Image != null && s.X is >= 0 and <= 999 && s.Y is >= 0 and <= 999:
+            case "key" when v.Browser && s.Text=="Find": throw new InvalidDataException("Use page text or scroll. Browser search moves focus outside the page.");
             case "key" when v.Browser && s.Text is "NextTab" or "PreviousTab": return true;
             case "key" when s.Text is "Tab" or "ShiftTab" or "Down" or "Up" or "Escape" or "Enter" or "Left" or "Right" or "Home" or "End" or "PageUp" or "PageDown" or "Space" or "SelectAll" or "Find":
                 return true;
@@ -211,6 +212,7 @@ public static class Agent
                             if (correction.Length > 500 || job.Goal.Length + correction.Length > 6000)
                                 return "Correction limit reached. Start a new task.";
                             job = job with { Goal = job.Goal + "\nUser correction · " + correction };
+                            job=job with{AutoFill=false};
                             metrics.Correction=job.Goal;
                             Remember("User rejected the proposed action and remaining steps. Check the updated goal and view.");
                             report("Skipped remaining actions. Replanning with your correction.");
@@ -291,7 +293,7 @@ public sealed class Gemini(HttpClient http, string key, string model) : IPlanner
     For analysis and reading tasks answer directly with done. For changes distinguish what you observed from what you attempted.
     Only with screenshot: use point for click, double for double click, right for context menu, move for hover, drag for dragging.
     Set X,Y to integers 0..999 relative to the full picture. Drag also needs Path of 2..128 {"X":x,"Y":y} points starting at X,Y.
-    Only if Browser is true, NextTab or PreviousTab keys can switch tabs with review. Do not use browser shortcuts for any other purpose. Use Find then type for document search. Reinspect after each change. If the view is truncated, scroll for missing evidence.
+    Only if Browser is true, NextTab or PreviousTab keys can switch tabs with review. Do not use browser shortcuts for any other purpose. Use Find only in native apps. In browsers read page text or scroll. Reinspect after each change. If the view is truncated, scroll for missing evidence.
     Do not equate a click, typing, or navigation with success. Describe any unverified result explicitly.
     Prefer element IDs. EmptyEditable means verified empty and writable. For filled fields avoid rewriting.
     Recheck the latest observation. Use done only when the result is visible. Give a concise result in Reason.

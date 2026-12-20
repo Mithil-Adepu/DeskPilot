@@ -28,6 +28,7 @@ internal sealed record Scope(TargetIdentity Identity, AutomationElement Root, Wi
         var hwnd = window.Handle;
         Win.GetWindowThreadProcessId(hwnd, out var pid);
         if (pid != window.Process || !Win.IsWindowVisible(hwnd)) throw new InvalidOperationException("Window closed or replaced. Refresh and choose it again.");
+        if(!Win.IsWindowEnabled(hwnd))throw new InvalidOperationException("Window is blocked. Resolve any open dialog manually, then inspect again.");
         if (Win.IsIconic(hwnd)) throw new InvalidOperationException("Restore the minimized window and inspect again.");
         if (!Win.GetWindowRect(hwnd, out var b)) throw new InvalidOperationException("Window geometry unavailable.");
         var title = Win.Title(hwnd);
