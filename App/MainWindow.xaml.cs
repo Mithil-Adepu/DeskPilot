@@ -13,7 +13,7 @@ public partial class MainWindow : Window
 {
     static readonly string FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeskPilot", "settings-0.9.1-rc1.dat");
     static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(45) };
-    record Saved(string Key, string Model, string Facts, Dictionary<string, string> Tasks, string? OpenKey = null, string? OpenName = null);
+    record Saved(string Key, string Model, string Facts, Dictionary<string, string> Tasks, string? OpenKey = null, string? OpenName = null, string Notes = "");
     Dictionary<string, string> tasks = new();
     CancellationTokenSource? running;
     TaskCompletionSource<Decision>? pending;
@@ -57,6 +57,12 @@ public partial class MainWindow : Window
         foreach (var w in chosen)
             if (!selections.ContainsKey(w)) selections[w] = Task.Run(() => Scope.Read(w));
     }
+    void MemoryChanged(object sender,System.Windows.Controls.TextChangedEventArgs args)
+    {
+        if(Goal==null || Notes==null || Recall==null || ShareNotes==null)return;
+        Recall.Text=Memory.Recall(Goal.Text,Notes.Text);
+        ShareNotes.IsChecked=false;
+    }
     void UpdateProvider()
     {
         int mode = Provider.SelectedIndex;
@@ -65,6 +71,7 @@ public partial class MainWindow : Window
         MoreWindows.Visibility = mode != 2 ? Visibility.Visible : Visibility.Collapsed;
         Extra.UnselectAll();
         Auto.IsEnabled = mode != 1; Auto.IsChecked = false;
+        ShareNotes.IsEnabled=mode!=2; ShareNotes.IsChecked=false;
         Include.IsEnabled = mode != 2; Include.IsChecked = false;
         Vision.IsEnabled = mode != 2; Vision.IsChecked = false;
         Settings.IsExpanded = mode switch { 0 => Secret.Password.Length == 0, 1 => OpenSecret.Password.Length == 0, _ => false };
@@ -122,7 +129,7 @@ public partial class MainWindow : Window
             {
                 var bytes = ProtectedData.Unprotect(File.ReadAllBytes(FileName), null, DataProtectionScope.CurrentUser);
                 var data = JsonSerializer.Deserialize<Saved>(bytes)!;
-                OpenSecret.Password = data.OpenKey ?? ""; OpenModel.Text = data.OpenName ?? "gpt-5.4"; Secret.Password = data.Key; Model.Text = data.Model; Facts.Text = data.Facts; tasks = data.Tasks;
+                OpenSecret.Password = data.OpenKey ?? ""; OpenModel.Text = data.OpenName ?? "gpt-5.4"; Secret.Password = data.Key; Model.Text = data.Model; Facts.Text = data.Facts; tasks = data.Tasks; Notes.Text=data.Notes;
                 Routines.ItemsSource = tasks.Keys.ToArray();
             }
         }
@@ -152,7 +159,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            var data = new Saved(Secret.Password.Trim(), Model.Text.Trim(), Facts.Text, tasks, OpenSecret.Password.Trim(), OpenModel.Text.Trim());
+            var data = new Saved(Secret.Password.Trim(), Model.Text.Trim(), Facts.Text, tasks, OpenSecret.Password.Trim(), OpenModel.Text.Trim(),Notes.Text);
             var bytes = ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(data), null, DataProtectionScope.CurrentUser);
             Directory.CreateDirectory(Path.GetDirectoryName(FileName)!);
             File.WriteAllBytes(FileName + ".tmp", bytes);
@@ -184,7 +191,7 @@ public partial class MainWindow : Window
     {
         if (MessageBox.Show("Erase tasks, context and key?", "DeskPilot", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         try { File.Delete(FileName); File.Delete(FileName + ".tmp"); } catch { Report("Could not remove saved data."); return; }
-        enlarged?.Close(); OpenSecret.Clear(); Secret.Clear(); Tree.Clear(); ClickPreview.Source = null; Facts.Clear(); tasks.Clear(); Routines.ItemsSource = null; Routines.Text = ""; Goal.Clear(); Expected.Clear(); Log.Clear(); ScreenTitle.Text = "Observation"; Indicator.Text = "";
+        enlarged?.Close(); OpenSecret.Clear(); Secret.Clear(); Tree.Clear(); ClickPreview.Source = null; Notes.Clear(); Facts.Clear(); tasks.Clear(); Routines.ItemsSource = null; Routines.Text = ""; Goal.Clear(); Expected.Clear(); Log.Clear(); ScreenTitle.Text = "Observation"; Indicator.Text = "";
     }
     void Render(View view)
     {
@@ -306,7 +313,11 @@ public partial class MainWindow : Window
             }
             else
             {
-                var job = new Job(Goal.Text, Include.IsChecked == true ? Facts.Text : "", (int)Budget.SelectedItem, Auto.IsChecked == true, Expected.Text.Trim());
+                var context=Include.IsChecked==true?Facts.Text:"";
+                if(mode!=2 && ShareNotes.IsChecked==true && Recall.Text.Length>0)
+                    context+="\nRelevant user preferences (background only)\n"+Recall.Text;
+                ShareNotes.IsChecked=false;
+                var job = new Job(Goal.Text, context, (int)Budget.SelectedItem, Auto.IsChecked == true, Expected.Text.Trim());
                 IPlanner planner = mode switch
                 {
                     0 => new Gemini(Http, Secret.Password.Trim(), Model.Text.Trim()),

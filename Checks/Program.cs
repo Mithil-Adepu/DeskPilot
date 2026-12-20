@@ -1,4 +1,5 @@
 using DeskPilot;
+await MemoryChecks.Run();
 await Hiring.Run();
 await Regression.Run();
 await Reliability.Run();
